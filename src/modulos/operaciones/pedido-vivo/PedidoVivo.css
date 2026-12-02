@@ -133,15 +133,18 @@ thead .pv-clave { color: var(--tv-cream); }
   background: var(--quien); color: #fff; font-size: .65rem; font-weight: 600; line-height: 1;
   padding: .2rem .4rem; border-radius: 4px 4px 4px 0; white-space: nowrap;
 }
-/* La fila donde estás escribiendo se pinta entera (como Venta B2B): CLAVE y PRODUCTO dicen qué pan es.
-   Puro CSS (:focus-within), sin estado en React. Hover más tenue para leer filas ajenas. */
-.pv-tabla tbody tr:not(.pv-seccion):not(.pv-totales):hover td { background: color-mix(in srgb, var(--color-brand) 5%, var(--color-surface)); }
-.pv-tabla tbody tr:focus-within td { background: color-mix(in srgb, var(--color-brand) 12%, var(--color-surface)); }
+/* Cruz de foco: la FILA (CSS, :focus-within) y la COLUMNA (regla <style> de PedidoVivo con data-col) donde
+   estás se pintan del mismo coral. Va como capa (background-image) encima del fondo de cada celda: gana sobre
+   hover y celdas ajenas sin pelear especificidad. Hover más tenue para leer filas ajenas. */
+.pv-tabla { --pv-cruz-color: color-mix(in srgb, var(--color-brand) 12%, transparent); }
+.pv-tabla td { background-image: linear-gradient(var(--pv-cruz, transparent), var(--pv-cruz, transparent)); }
+.pv-tabla tbody tr:not(.pv-seccion):not(.pv-totales):hover td { background-color: color-mix(in srgb, var(--color-brand) 5%, var(--color-surface)); }
+.pv-tabla tbody tr:focus-within td { --pv-cruz: var(--pv-cruz-color); }
 .pv-tabla tbody tr:focus-within .pv-fija { color: var(--color-brand); font-weight: 700; }
 .pv-celda.error input { background: var(--color-danger-bg); box-shadow: inset 0 0 0 2px var(--color-danger); }
 
 .pv-totales td {
-  position: sticky; bottom: 0; background: var(--tv-sunk); font-family: var(--tv-mono); font-weight: 700;
+  position: sticky; bottom: 0; background-color: var(--tv-sunk); font-family: var(--tv-mono); font-weight: 700;
   padding: .55rem .4rem; font-size: .78rem; color: var(--tv-ink); box-shadow: inset 0 3px 0 var(--tv-marca);
 }
 

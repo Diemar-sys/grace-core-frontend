@@ -55,6 +55,25 @@ describe('PedidoVivo — precio junto al producto', () => {
   });
 });
 
+describe('PedidoVivo — cruz de foco (fila por CSS, columna por <style>)', () => {
+  const reglaViva = () => document.querySelector('style')?.textContent ?? '';
+  it('pinta la columna donde está el cursor y la suelta al salir', async () => {
+    s.abrir.mockResolvedValue(rejilla({ editables: ['DELI', 'P.REAL'], destinos: ['DELI', 'P.REAL'],
+      piezas: { DELI: {}, 'P.REAL': {} }, precios: { DELI: { '1001': 10 }, 'P.REAL': { '1001': 14 } } }));
+    s.guardarCelda.mockResolvedValue(undefined as never);
+    render(<PedidoVivo />);
+    const real = await screen.findByLabelText('MANTECADA P.REAL');
+    expect(reglaViva()).toBe('');
+    fireEvent.focus(real);
+    await waitFor(() => expect(reglaViva()).toContain('[data-col="P.REAL"]'));
+    expect(reglaViva()).not.toContain('"DELI"');
+    expect(real.closest('td')).toHaveAttribute('data-col', 'P.REAL');
+    expect(screen.getByText('P.REAL', { selector: 'th' })).toHaveAttribute('data-col', 'P.REAL');
+    fireEvent.blur(real);
+    await waitFor(() => expect(reglaViva()).toBe(''));
+  });
+});
+
 describe('PedidoVivo — Guardar y enviar', () => {
   it('guarda lo tecleado y DESPUÉS manda; queda «Mandado»', async () => {
     const orden: string[] = [];

@@ -54,10 +54,10 @@ const Fila = memo(function Fila({ pan, fila, destinos, editables, cerrado, preci
           <span className="pv-etiqueta">{nombreCorto(otros[0].nombre)}{otros.length > 1 ? ` +${otros.length - 1}` : ''}</span>
         );
         if (!editables.has(d) || cerrado) {
-          return <td key={d} data-celda={k} className={'pv-ajena' + marca} title={titulo}>{etiqueta}{valor}</td>;
+          return <td key={d} data-celda={k} data-col={d} className={'pv-ajena' + marca} title={titulo}>{etiqueta}{valor}</td>;
         }
         return (
-          <td key={d} data-celda={k} className={'pv-celda ' + (estado[k] ?? '') + marca} title={titulo}>
+          <td key={d} data-celda={k} data-col={d} className={'pv-celda ' + (estado[k] ?? '') + marca} title={titulo}>
             {etiqueta}
             <input
               id={idCelda(col, fila)} inputMode="numeric" value={valor}
@@ -93,6 +93,7 @@ export default function PedidoVivo() {
   const [ahora, setAhora] = useState(Date.now);
   const [enVivo, setEnVivo] = useState(false);
   const [colPrecio, setColPrecio] = useState('');                       // de qué columna es el $ que se enseña
+  const [colViva, setColViva] = useState('');                           // columna donde está el cursor: se pinta entera
   const foco = useRef('');                                             // celda donde estoy (`destino|item`)
 
   const cargar = useCallback(async () => {
@@ -170,6 +171,7 @@ export default function PedidoVivo() {
   const entrar = (k: string) => {
     foco.current = k;
     setColPrecio(k.slice(0, k.indexOf('|')));
+    setColViva(k.slice(0, k.indexOf('|')));
     if (dia) pedidoVivoService.estoy(dia, k).catch(callar);
   };
 
@@ -238,7 +240,7 @@ export default function PedidoVivo() {
   acciones.current = {
     teclear: (k, valor) => setTexto(t => ({ ...t, [k]: valor })),
     entrar,
-    salir: (d, item) => { foco.current = ''; guardar(d, item); },
+    salir: (d, item) => { foco.current = ''; setColViva(''); guardar(d, item); },
     mover,
   };
 
@@ -342,6 +344,9 @@ export default function PedidoVivo() {
 
         {rejilla && (
           <div className="pv-marco" ref={marco}>
+            {/* ponytail: una regla por la columna viva; CSS solo no sabe en qué columna está el foco */}
+            {colViva && <style>{`.pv-tabla [data-col=${JSON.stringify(colViva)}] { --pv-cruz: var(--pv-cruz-color); }`
+              + `.pv-destinos th[data-col=${JSON.stringify(colViva)}] { background: var(--tv-cream); color: var(--tv-marca); }`}</style>}
             <table className="pv-tabla">
               <thead>
                 <tr className="pv-grupos">
@@ -353,7 +358,7 @@ export default function PedidoVivo() {
                   <th className="pv-fija pv-producto">Producto</th>
                   <th className="pv-precio">{editables.size > 1 ? `$ ${dp}` : 'Precio'}</th>
                   {rejilla.destinos.map(d => (
-                    <th key={d} className={editables.has(d) ? 'pv-mia' : ''}>{d}</th>
+                    <th key={d} data-col={d} className={editables.has(d) ? 'pv-mia' : ''}>{d}</th>
                   ))}
                 </tr>
               </thead>
@@ -370,7 +375,7 @@ export default function PedidoVivo() {
               <tfoot>
                 <tr className="pv-totales">
                   <td className="pv-fija" colSpan={3}>Total $</td>
-                  {rejilla.destinos.map(d => <td key={d}>{rejilla.totales[d] ? pesos(rejilla.totales[d]) : ''}</td>)}
+                  {rejilla.destinos.map(d => <td key={d} data-col={d}>{rejilla.totales[d] ? pesos(rejilla.totales[d]) : ''}</td>)}
                 </tr>
               </tfoot>
             </table>
