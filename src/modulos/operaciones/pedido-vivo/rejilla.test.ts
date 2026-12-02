@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { agruparPorSeccion, piezasDeTexto } from './rejilla';
+import { agruparPorSeccion, altoDelMarco, ALTO_MINIMO, diaDelPedido, hayQueAvisarAlSalir, aplicarCelda, colorDe, COLORES, nombreCorto, piezasDeTexto, vigentes } from './rejilla';
+import type { Rejilla } from './frappePedidoVivo';
 
 const pan = (item_code: string, seccion: string | null) => ({ item_code, producto: item_code, seccion, orden: null });
 
@@ -20,4 +21,73 @@ describe('piezasDeTexto', () => {
   it('rechaza lo que el servidor también rechaza', () => {
     for (const malo of ['-1', '1.5', 'abc', '10000', '1e3']) expect(piezasDeTexto(malo)).toBeNull();
   });
+});
+
+const rej = (): Rejilla => ({
+  fecha: '2026-12-01', pedido: null, cerrado: false, editables: [], sitio: 's', yo: 'a', enviado: false, cerrado_por: null, puede_enviar: false, reabierto: false, puede_reabrir: false, grupos: {}, destinos: ['DELI', 'MARTIN'],
+  panes: [], precios: {}, piezas: { DELI: { '1001': 3, '1002': 4 }, MARTIN: { '1001': 9 } }, totales: { DELI: 70, MARTIN: 90 },
+});
+
+describe('aplicarCelda', () => {
+  it('cambia esa celda y el total de SU destino, nada más', () => {
+    const g = rej();
+    const n = aplicarCelda(g, { fecha: g.fecha, destino: 'DELI', item_code: '1001', piezas: 12, total: 160, pedido: 'PED-X', usuario: 'b' });
+    expect(n.piezas).toEqual({ DELI: { '1001': 12, '1002': 4 }, MARTIN: { '1001': 9 } });
+    expect(n.totales).toEqual({ DELI: 160, MARTIN: 90 });
+    expect(n.pedido).toBe('PED-X');
+    expect(g.piezas.DELI['1001']).toBe(3);              // no muta lo anterior (React no repintaría)
+  });
+  it('aviso SIN total (columna ajena, su $ no se ve): mueve piezas, no inventa total', () => {
+    const n = aplicarCelda(rej(), { fecha: 'f', destino: 'MARTIN', item_code: '1001', piezas: 1, pedido: 'P', usuario: 'b' });
+    expect(n.piezas.MARTIN['1001']).toBe(1);
+    expect(n.totales).toEqual({ DELI: 70, MARTIN: 90 });
+    expect('undefined' in n.totales).toBe(false);
+  });
+});
+
+describe('vigentes', () => {
+  const p = (usuario: string, celda: string, visto: number) => ({ fecha: 'f', usuario, nombre: usuario.toUpperCase(), celda, visto });
+  it('olvida a quien no late en 25 s y junta por celda', () => {
+    const { vivos, porCelda } = vigentes({ a: p('a', 'DELI|1', 0), b: p('b', 'DELI|1', 10_000), c: p('c', '', 20_000) }, 26_000);
+    expect(vivos.map(v => v.usuario)).toEqual(['b', 'c']);
+    expect([...porCelda].map(([k, ps]) => [k, ps.map(x => x.nombre)])).toEqual([['DELI|1', ['B']]]);   // c: en ninguna celda
+  });
+});
+
+describe('colorDe / nombreCorto', () => {
+  it('mismo usuario, mismo color, siempre en rango; usuarios distintos se reparten', () => {
+    const us = ['Administrator', 'luis.th@grace.mx', 'diemar@grace.mx', 'deli@grace.local', 'admin.puertareal@grace.com'];
+    for (const u of us) { expect(colorDe(u)).toBe(colorDe(u)); expect(colorDe(u)).toBeGreaterThanOrEqual(0); expect(colorDe(u)).toBeLessThan(COLORES); }
+    expect(new Set(us.map(colorDe)).size).toBeGreaterThan(2);
+  });
+  it('nombre corto', () => {
+    expect(nombreCorto('DIEGO GALVAN MARTINEZ')).toBe('DIEGO G.');
+    expect(nombreCorto('Administrator')).toBe('Administrator');
+  });
+});
+
+describe('diaDelPedido', () => {
+  const a = (iso: string) => diaDelPedido(new Date(iso));
+  it('de noche antes de medianoche: el de mañana', () => expect(a('2026-11-30T23:30:00')).toBe('2026-12-01'));
+  it('pasada la medianoche (Luis terminó 00:11): el de HOY, no pasado mañana', () => expect(a('2026-12-01T00:11:00')).toBe('2026-12-01'));
+  it('6:44 todavía es el de hoy', () => expect(a('2026-12-01T06:44:00')).toBe('2026-12-01'));
+  it('6:45 ya cerró: el de mañana', () => expect(a('2026-12-01T06:45:00')).toBe('2026-12-02'));
+  it('fin de mes', () => expect(a('2026-11-30T07:00:00')).toBe('2026-12-01'));
+});
+
+describe('hayQueAvisarAlSalir', () => {
+  const g = { reabierto: true, enviado: false, puede_enviar: true };
+  it('reabierto sin mandar, y yo lo puedo mandar: avisa', () => expect(hayQueAvisarAlSalir(g)).toBe(true));
+  it('ya se volvió a mandar: no', () => expect(hayQueAvisarAlSalir({ ...g, enviado: true })).toBe(false));
+  it('no reabierto: no', () => expect(hayQueAvisarAlSalir({ ...g, reabierto: false })).toBe(false));
+  it('DELI/P.REAL no mandan: a ellos no', () => expect(hayQueAvisarAlSalir({ ...g, puede_enviar: false })).toBe(false));
+  it('sin rejilla: no', () => expect(hayQueAvisarAlSalir(null)).toBe(false));
+});
+
+describe('altoDelMarco', () => {
+  it('pantalla de Diemar (1080 de alto, marco empieza en 420): llega a 16 px del borde', () =>
+    expect(altoDelMarco(1080, 420)).toBe(644));
+  it('si los filtros crecen, el marco se encoge lo mismo', () => expect(altoDelMarco(1080, 470)).toBe(594));
+  it('ventana muy chica: no baja del mínimo', () => expect(altoDelMarco(500, 420)).toBe(ALTO_MINIMO));
+  it('fracciones de px: hacia abajo (nunca se pasa del borde)', () => expect(altoDelMarco(1080, 420.6)).toBe(643));
 });

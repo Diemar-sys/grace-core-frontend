@@ -20,7 +20,8 @@ export const haySinGuardar = (borrador: BorradorHoja, fecha: string): boolean =>
 // Lo que saca de la pantalla: un link o algo marcado con `data-sale` (el botón «Salir»).
 const SALE = 'a[href], [data-sale]';
 
-export default function useAvisoSinGuardar(sinGuardar: boolean) {
+// 01-dic: también el Pedido en vivo reabierto sin mandar, con su propio texto.
+export default function useAvisoSinGuardar(sinGuardar: boolean, mensaje: string = MENSAJE_SIN_GUARDAR) {
   useEffect(() => {
     if (!sinGuardar) return;
     const alCerrar = (e: BeforeUnloadEvent) => {
@@ -30,7 +31,7 @@ export default function useAvisoSinGuardar(sinGuardar: boolean) {
     const alClic = (e: MouseEvent) => {
       const destino = (e.target as Element | null)?.closest?.(SALE);
       if (!destino || (destino as HTMLAnchorElement).target === '_blank') return;
-      if (window.confirm(MENSAJE_SIN_GUARDAR)) return;
+      if (window.confirm(mensaje)) return;
       e.preventDefault();
       e.stopPropagation();
     };
@@ -40,5 +41,5 @@ export default function useAvisoSinGuardar(sinGuardar: boolean) {
       window.removeEventListener('beforeunload', alCerrar);
       document.removeEventListener('click', alClic, true);
     };
-  }, [sinGuardar]);
+  }, [sinGuardar, mensaje]);
 }

@@ -5,6 +5,8 @@ import { fechaCorta, fechaLarga, rangoFechas } from '../../../compartido/utils/h
 import { clienteService } from './frappeCliente';
 import { getRoleConfig } from '../../../app/roles';
 
+const ir = vi.hoisted(() => vi.fn());
+vi.mock('react-router-dom', () => ({ useNavigate: () => ir }));
 vi.mock('../../../app/Layout', () => ({ default: ({ children }: any) => <div>{children}</div> }));
 // IndexedDB en memoria: sobrevive al desmontar (la «recarga» del borrador de Te llegó, 09-nov)
 const almacen = vi.hoisted(() => new Map<string, any>());
@@ -42,6 +44,18 @@ describe('Mi cuenta (cliente)', () => {
     expect(c.rutas).toEqual(['/mi-cuenta', '/pedido-vivo']);
     expect(c.inicio).toBe('/mi-cuenta');
     expect(c.modulosPanel).toEqual([]);
+  });
+
+  // 30-nov: el cliente no tiene barra de menú; el pedido en vivo se abre desde aquí, solo DELI y P.REAL
+  it('«Pedido en vivo» en el menú solo para quien captura (P.REAL sí, ZAKIA no)', async () => {
+    const { unmount } = render(<MiCuenta />);
+    fireEvent.click(await screen.findByRole('button', { name: /Pedido en vivo/ }));
+    expect(ir).toHaveBeenCalledWith('/pedido-vivo');
+    unmount();
+    s.miCuenta.mockResolvedValue({ ...CUENTA, cliente: 'ZAKIA' });
+    render(<MiCuenta />);
+    await screen.findByText('ZAKIA');
+    expect(screen.queryByRole('button', { name: /Pedido en vivo/ })).toBeNull();
   });
 
   it('totales del periodo suman las facturas', () => {

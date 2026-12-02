@@ -1,5 +1,6 @@
 // PURO: arma las secciones de la rejilla (como los bloques de la pestaña PRODUCCIÓN) en una pasada O(n).
-import type { PanPedido } from './frappePedidoVivo';
+import { hoyISO } from '../../../compartido/utils/hora';
+import type { CeldaGuardada, PanPedido, Presencia, Rejilla } from './frappePedidoVivo';
 
 export interface Seccion { nombre: string; panes: PanPedido[] }
 
@@ -21,4 +22,68 @@ export function piezasDeTexto(texto: string): number | null {
   if (t === '') return 0;
   if (!/^\d{1,4}$/.test(t)) return null;
   return Number(t);
+}
+
+/** Una celda guardada (mía o de otro, por socket) sobre la rejilla. O(1): solo copia la columna de ese destino. */
+export function aplicarCelda(g: Rejilla, c: CeldaGuardada): Rejilla {
+  return {
+    ...g, pedido: c.pedido,
+    piezas: { ...g.piezas, [c.destino]: { ...g.piezas[c.destino], [c.item_code]: c.piezas } },
+    // sin `total` = columna ajena: su $ no se ve (el servidor no lo manda), así que tampoco se inventa
+    totales: c.total === undefined ? g.totales : { ...g.totales, [c.destino]: c.total },
+  };
+}
+
+export const OLVIDO_MS = 25_000;      // quien no late en 25 s (latido c/10 s) ya se fue
+
+/** Los que siguen aquí, y quién está en cada celda (llave `destino|item`). O(p). */
+export function vigentes(presentes: Record<string, Presencia & { visto: number }>, ahora: number) {
+  const vivos = Object.values(presentes).filter(p => ahora - p.visto < OLVIDO_MS);
+  const porCelda = new Map<string, Presencia[]>();
+  for (const p of vivos) if (p.celda) porCelda.set(p.celda, [...(porCelda.get(p.celda) ?? []), p]);
+  return { vivos, porCelda };
+}
+
+export const COLORES = 6;   // clases pv-c0…pv-c5 en PedidoVivo.css
+/** Color fijo por usuario (el mismo en todas las pantallas). ponytail: hash simple, dos pueden coincidir; con ~6 personas basta. */
+export function colorDe(usuario: string): number {
+  let h = 0;
+  for (const ch of usuario) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return h % COLORES;
+}
+
+/** Nombre corto para la etiqueta de la celda: «DIEGO GALVAN MARTINEZ» → «DIEGO G.». */
+export function nombreCorto(nombre: string): string {
+  const [a, b] = nombre.trim().split(/\s+/);
+  return b ? `${a} ${b[0]}.` : a ?? '';
+}
+
+/** Pedido que se está armando: antes de las 6:45 el de HOY (se captura de noche y cierra 6:45); desde las 6:45 el de mañana.
+ *  Espejo de `CIERRE` en pedido_vivo.py. */
+export function diaDelPedido(ahora: Date = new Date()): string {
+  const d = new Date(ahora);
+  if (d.getHours() * 60 + d.getMinutes() >= 6 * 60 + 45) d.setDate(d.getDate() + 1);
+  return hoyISO(d);
+}
+
+/** Reabierto y sin mandar, quien puede mandar no debe irse: el cron no lo manda hasta las 7:00 y el panadero
+ *  se quedaría con el PDF viejo. */
+export function hayQueAvisarAlSalir(g: Pick<Rejilla, 'reabierto' | 'enviado' | 'puede_enviar'> | null): boolean {
+  return !!g && g.reabierto && !g.enviado && g.puede_enviar;
+}
+
+const PASOS: Record<string, [number, number]> = {
+  Enter: [0, 1], ArrowDown: [0, 1], ArrowUp: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
+};
+/** Flechas y Enter: [columnas, filas] que se mueve el cursor. null = la tecla no mueve (se teclea normal). */
+export function pasoDeTecla(tecla: string): [number, number] | null {
+  return PASOS[tecla] ?? null;
+}
+
+export const MARGEN_ABAJO = 16;   // px entre el marco y el borde de la ventana
+export const ALTO_MINIMO = 320;   // ventana muy chica: mejor que la página se desplace a que la rejilla desaparezca
+/** Alto del marco para que su pie (el renglón «Total $», sticky) quede SIEMPRE dentro de la ventana.
+ *  `arriba` = dónde empieza el marco medido desde el tope del documento. */
+export function altoDelMarco(ventana: number, arriba: number): number {
+  return Math.max(ALTO_MINIMO, Math.floor(ventana - arriba - MARGEN_ABAJO));
 }

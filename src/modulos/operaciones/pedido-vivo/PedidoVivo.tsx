@@ -1,30 +1,99 @@
 // /pedido-vivo — Pedido en vivo (27-nov, adiós Drive). La pestaña PRODUCCIÓN con una columna por destino.
 // Cada celda se guarda sola al salir de ella (o con Enter, que baja a la siguiente). Precio, totales y quién edita
-// qué columna los manda el SERVIDOR; aquí solo se pintan. Fase 2: las celdas de los demás llegarán en vivo.
-import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from 'react';
+// qué columna los manda el SERVIDOR; aquí solo se pintan. Fase 2 (30-nov): lo que guardan los demás llega por socket
+// (`realtime.ts`) y la presencia es un latido c/10 s: quién está y en qué celda. Al reconectar se relee todo.
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MutableRefObject } from 'react';
+import { Link } from 'react-router-dom';
 import Layout from '../../../app/Layout';
-import { hoyISO } from '../../../compartido/utils/hora';
+import ConfirmModal from '../../../compartido/components/modals/ConfirmModal';
+import useConfirmModal from '../../../compartido/hooks/useConfirmModal';
+import { fechaCorta } from '../../../compartido/utils/hora';
 import { pesos } from '../../../compartido/utils/formato';
-import { pedidoVivoService, type Rejilla } from './frappePedidoVivo';
-import { agruparPorSeccion, piezasDeTexto } from './rejilla';
+import { pedidoVivoService, urlHojas, type CeldaGuardada, type PanPedido, type Presencia, type Rejilla } from './frappePedidoVivo';
+import useAvisoSinGuardar from '../hoja/useAvisoSinGuardar';
+import { agruparPorSeccion, altoDelMarco, aplicarCelda, diaDelPedido, hayQueAvisarAlSalir, pasoDeTecla, colorDe, nombreCorto, piezasDeTexto, vigentes } from './rejilla';
+import { escucharRealtime } from './realtime';
 import '../../../compartido/styles/global.css';
 import './PedidoVivo.css';
 
 const llave = (destino: string, item: string) => `${destino}|${item}`;
+const AVISO_REABIERTO = 'El pedido está REABIERTO y no se ha mandado. Si sales, a las 7:00 se manda solo con lo que tenga.'
+  + '\n\n¿Salir de todos modos?';
 const idCelda = (col: number, fila: number) => `pv-${col}-${fila}`;
+const LATIDO_MS = 10_000;
+const callar = () => { /* la presencia es de cortesía: si un latido falla, el siguiente lo repone */ };
 
-function manana(): string {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  return hoyISO(d);
+interface Acciones {
+  teclear: (k: string, valor: string) => void;
+  entrar: (k: string) => void;
+  salir: (destino: string, item: string) => void;
+  mover: (e: KeyboardEvent<HTMLInputElement>, col: number, fila: number) => void;
+}
+interface FilaProps {
+  pan: PanPedido; fila: number; destinos: string[]; editables: Set<string>; cerrado: boolean; precio: number;
+  piezas: Rejilla['piezas']; texto: Record<string, string>; estado: Record<string, 'guardando' | 'error'>;
+  porCelda: Map<string, Presencia[]>; acciones: MutableRefObject<Acciones>;
 }
 
+/** Una fila de la rejilla. 30-nov (Diemar: «lo siento muy lento»): 227 panes × 13 destinos; sin esto una tecla
+ *  repintaba las 227 filas. Las maps llegan enteras pero solo se comparan SUS 13 celdas → una tecla repinta 1 fila.
+ *  Las acciones van por ref (siempre las últimas, misma identidad) para no romper la comparación. */
+const Fila = memo(function Fila({ pan, fila, destinos, editables, cerrado, precio, piezas, texto, estado, porCelda, acciones }: FilaProps) {
+  return (
+    <tr>
+      <td className="pv-fija pv-clave">{pan.item_code}</td>
+      <td className="pv-fija pv-producto">{pan.producto}</td>
+      <td className="pv-precio">{pesos(precio)}</td>
+      {destinos.map((d, col) => {
+        const k = llave(d, pan.item_code);
+        const valor = texto[k] ?? String(piezas[d]?.[pan.item_code] || '');
+        const otros = porCelda.get(k);
+        const marca = otros ? ` pv-otro pv-c${colorDe(otros[0].usuario)}` : '';
+        const titulo = otros?.map(o => o.nombre).join(', ');
+        const etiqueta = otros && (
+          <span className="pv-etiqueta">{nombreCorto(otros[0].nombre)}{otros.length > 1 ? ` +${otros.length - 1}` : ''}</span>
+        );
+        if (!editables.has(d) || cerrado) {
+          return <td key={d} data-celda={k} className={'pv-ajena' + marca} title={titulo}>{etiqueta}{valor}</td>;
+        }
+        return (
+          <td key={d} data-celda={k} className={'pv-celda ' + (estado[k] ?? '') + marca} title={titulo}>
+            {etiqueta}
+            <input
+              id={idCelda(col, fila)} inputMode="numeric" value={valor}
+              aria-label={`${pan.producto} ${d}`}
+              onChange={e => acciones.current.teclear(k, e.target.value)}
+              onFocus={() => acciones.current.entrar(k)}
+              onBlur={() => acciones.current.salir(d, pan.item_code)}
+              onKeyDown={e => acciones.current.mover(e, col, fila)}
+            />
+          </td>
+        );
+      })}
+    </tr>
+  );
+}, (a, b) => {
+  if (a.pan !== b.pan || a.fila !== b.fila || a.destinos !== b.destinos || a.editables !== b.editables
+    || a.cerrado !== b.cerrado || a.precio !== b.precio) return false;
+  // O(13) por fila: más barato que repintarla
+  return a.destinos.every(d => {
+    const k = llave(d, a.pan.item_code);
+    return a.piezas[d]?.[a.pan.item_code] === b.piezas[d]?.[b.pan.item_code] && a.texto[k] === b.texto[k]
+      && a.estado[k] === b.estado[k] && a.porCelda.get(k) === b.porCelda.get(k);
+  });
+});
+
 export default function PedidoVivo() {
-  const [fecha, setFecha] = useState(manana);
+  const [fecha, setFecha] = useState(() => diaDelPedido());
   const [rejilla, setRejilla] = useState<Rejilla | null>(null);
   const [error, setError] = useState('');
   const [texto, setTexto] = useState<Record<string, string>>({});      // lo tecleado sin guardar
   const [estado, setEstado] = useState<Record<string, 'guardando' | 'error'>>({});
+  const [presentes, setPresentes] = useState<Record<string, Presencia & { visto: number }>>({});
+  const [ahora, setAhora] = useState(Date.now);
+  const [enVivo, setEnVivo] = useState(false);
+  const [colPrecio, setColPrecio] = useState('');                       // de qué columna es el $ que se enseña
+  const foco = useRef('');                                             // celda donde estoy (`destino|item`)
 
   const cargar = useCallback(async () => {
     setError('');
@@ -35,39 +104,142 @@ export default function PedidoVivo() {
   }, [fecha]);
   useEffect(() => { cargar(); }, [cargar]);
 
-  const secciones = useMemo(() => agruparPorSeccion(rejilla?.panes ?? []), [rejilla]);
-  const editables = useMemo(() => new Set(rejilla?.editables ?? []), [rejilla]);
+  // socket: celdas de los demás y presencia. Depende de strings, no del objeto: cada celda guardada NO reconecta.
+  const sitio = rejilla?.sitio, yo = rejilla?.yo, dia = rejilla?.fecha;
+  useEffect(() => {
+    if (!sitio || !dia) return;
+    setPresentes({});
+    return escucharRealtime(sitio, {
+      alEvento: (evento, datos) => {
+        const d = datos as { fecha?: string };
+        if (d?.fecha !== dia) return;                                  // otro día abierto en otra pantalla
+        if (evento === 'pedido_celda') setRejilla(g => g && aplicarCelda(g, datos as CeldaGuardada));
+        if (evento === 'pedido_cerrado') {
+          const { cerrado_por } = datos as { cerrado_por: string };
+          setRejilla(g => g && { ...g, cerrado: true, enviado: true, cerrado_por, puede_reabrir: g.puede_enviar });
+        }
+        if (evento === 'pedido_reabierto') pedidoVivoService.abrir(dia).then(setRejilla, e => setError((e as Error).message));
+        if (evento === 'pedido_presencia') {
+          const p = datos as Presencia;
+          if (p.usuario !== yo) setPresentes(s => ({ ...s, [p.usuario]: { ...p, visto: Date.now() } }));
+        }
+      },
+      alConectar: reconexion => {
+        setEnVivo(true);
+        pedidoVivoService.estoy(dia, foco.current).catch(callar);
+        if (reconexion) {                                              // hubo hueco: relee, sin tirar lo tecleado
+          pedidoVivoService.abrir(dia).then(setRejilla, e => setError((e as Error).message));
+        }
+      },
+      alCaer: () => setEnVivo(false),
+    });
+  }, [sitio, yo, dia]);
+
+  // latido c/10 s y reloj para olvidar a quien se fue
+  useEffect(() => {
+    if (!dia) return;
+    const latido = setInterval(() => pedidoVivoService.estoy(dia, foco.current).catch(callar), LATIDO_MS);
+    const reloj = setInterval(() => setAhora(Date.now()), 5_000);
+    return () => { clearInterval(latido); clearInterval(reloj); };
+  }, [dia]);
+
+  // reabierto sin mandar: cerrar/recargar → cuadro del navegador (su texto); menú y «Salir» → confirm con el nuestro
+  useAvisoSinGuardar(hayQueAvisarAlSalir(rejilla), AVISO_REABIERTO);
+
+  const { vivos, porCelda } = useMemo(() => vigentes(presentes, ahora), [presentes, ahora]);
+
+  // el marco llega justo al borde de abajo: el «Total $» (sticky) siempre a la vista. Se mide en vez de restar un
+  // número fijo en CSS: la barra, los filtros y los conectados cambian de alto según pantalla y quién esté.
+  const marco = useRef<HTMLDivElement>(null);
+  const hayRejilla = !!rejilla;
+  useEffect(() => {
+    const el = marco.current;
+    if (!el) return;
+    const ajustar = () => {
+      el.style.maxHeight = `${altoDelMarco(window.innerHeight, el.getBoundingClientRect().top + window.scrollY)}px`;
+    };
+    ajustar();
+    window.addEventListener('resize', ajustar);
+    return () => window.removeEventListener('resize', ajustar);
+  }, [hayRejilla, vivos.length, error]);
+  // «seguir» a alguien: clic en su píldora → la rejilla se desplaza hasta su celda
+  const irA = (celda: string) => {
+    if (!celda) return;
+    document.querySelector(`[data-celda="${CSS.escape(celda)}"]`)?.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
+  };
+  const entrar = (k: string) => {
+    foco.current = k;
+    setColPrecio(k.slice(0, k.indexOf('|')));
+    if (dia) pedidoVivoService.estoy(dia, k).catch(callar);
+  };
+
+  // dependen del arreglo, no de la rejilla: guardar una celda copia la rejilla pero no estos (si no, toda fila se repinta)
+  const panes = rejilla?.panes, listaEditables = rejilla?.editables;
+  const secciones = useMemo(() => agruparPorSeccion(panes ?? []), [panes]);
+  const editables = useMemo(() => new Set(listaEditables ?? []), [listaEditables]);
+  // $ de la columna donde estoy; un cliente solo tiene la suya (el servidor no manda otras)
+  const dp = editables.has(colPrecio) ? colPrecio : rejilla?.editables[0] ?? '';
   // índice de fila por pan, en un Map: buscarlo con indexOf dentro del render sería O(n²)
   const filaDe = useMemo(() => new Map(secciones.flatMap(s => s.panes).map((p, i) => [p.item_code, i])), [secciones]);
 
-  const guardar = async (destino: string, item: string) => {
+  /** Guarda una celda. Devuelve false si quedó en rojo (no se guardó). */
+  const guardar = async (destino: string, item: string): Promise<boolean> => {
     const k = llave(destino, item);
-    if (!rejilla || texto[k] === undefined) return;
+    if (!rejilla || texto[k] === undefined) return true;
     const piezas = piezasDeTexto(texto[k]);
     const antes = rejilla.piezas[destino]?.[item] ?? 0;
-    if (piezas === null) { setEstado(s => ({ ...s, [k]: 'error' })); return; }
-    if (piezas === antes) { setTexto(({ [k]: _, ...resto }) => resto); return; }
+    if (piezas === null) { setEstado(s => ({ ...s, [k]: 'error' })); return false; }
+    if (piezas === antes) { setTexto(({ [k]: _, ...resto }) => resto); return true; }
     setEstado(s => ({ ...s, [k]: 'guardando' }));
     try {
       const r = await pedidoVivoService.guardarCelda(rejilla.fecha, destino, item, piezas);
-      setRejilla(g => g && {
-        ...g, pedido: r.pedido,
-        piezas: { ...g.piezas, [destino]: { ...g.piezas[destino], [item]: r.piezas } },
-        totales: { ...g.totales, [destino]: r.total },
-      });
+      setRejilla(g => g && aplicarCelda(g, r));
       setTexto(({ [k]: _, ...resto }) => resto);
       setEstado(({ [k]: _, ...resto }) => resto);
+      return true;
     } catch (e) {
       setEstado(s => ({ ...s, [k]: 'error' }));
       setError((e as Error).message);
+      return false;
     }
   };
 
-  const bajar = (e: KeyboardEvent<HTMLInputElement>, col: number, fila: number) => {
-    if (e.key !== 'Enter') return;
+  // «Guardar y enviar»: primero guarda lo tecleado que falte; si algo quedó en rojo, no manda
+  const mandar = useConfirmModal<boolean>(async () => {
+    if (!rejilla) return;
+    const pendientes = Object.keys(texto).map(k => k.split('|') as [string, string]);
+    const guardadas = await Promise.all(pendientes.map(([d, item]) => guardar(d, item)));
+    if (guardadas.includes(false)) throw new Error('Hay celdas en rojo que no se guardaron. Corrígelas antes de mandar.');
+    const r = await pedidoVivoService.guardarYEnviar(rejilla.fecha);
+    setRejilla(g => g && { ...g, cerrado: true, enviado: true, cerrado_por: r.cerrado_por, puede_reabrir: g.puede_enviar });
+  });
+
+  const reabrir = useConfirmModal<boolean>(async () => {
+    if (!rejilla) return;
+    await pedidoVivoService.reabrir(rejilla.fecha);
+    await cargar();
+  });
+
+  // Flechas y Enter como en Excel. Salta las columnas sin input (ajenas); si no hay a dónde, se queda.
+  // Al llegar SELECCIONA: teclear 5 sobre «12» deja 5, no 125.
+  const mover = (e: KeyboardEvent<HTMLInputElement>, col: number, fila: number) => {
+    const paso = pasoDeTecla(e.key);
+    if (!paso || !rejilla) return;
     e.preventDefault();
-    (document.getElementById(idCelda(col, fila + 1)) as HTMLInputElement | null)?.focus();
-    (e.target as HTMLInputElement).blur();
+    const [dc, df] = paso;
+    for (let c = col + dc, f = fila + df; c >= 0 && c < rejilla.destinos.length && f >= 0 && f < filaDe.size; c += dc, f += df) {
+      const destino = document.getElementById(idCelda(c, f)) as HTMLInputElement | null;
+      if (destino) { destino.focus(); destino.select(); return; }
+    }
+    if (e.key === 'Enter') e.currentTarget.blur();                   // última fila: Enter guarda igual
+  };
+
+  const acciones = useRef<Acciones>(null as unknown as Acciones);
+  acciones.current = {
+    teclear: (k, valor) => setTexto(t => ({ ...t, [k]: valor })),
+    entrar,
+    salir: (d, item) => { foco.current = ''; guardar(d, item); },
+    mover,
   };
 
   const total = rejilla ? rejilla.destinos.reduce((s, d) => s + (rejilla.totales[d] || 0), 0) : 0;
@@ -75,29 +247,111 @@ export default function PedidoVivo() {
   return (
     <Layout>
       <div className="pv">
-        <div className="pv-cabecera">
-          <h1>Pedido en vivo</h1>
-          <label>Fecha <input type="date" value={fecha} onChange={e => setFecha(e.target.value)} /></label>
+        {/* cabecera como Hoja/Compras: rombo + título + subtítulo; a la derecha el total y el envío */}
+        <header className="pv-cabecera">
+          <div className="pv-titulo">
+            {rejilla && !rejilla.puede_enviar && <Link to="/mi-cuenta" className="pv-volver">← Mi cuenta</Link>}
+            <h1>Pedido en vivo</h1>
+            <span className="pv-sub">Captura del pedido · sin Drive</span>
+          </div>
+          <div className="pv-acciones">
+            {rejilla && <span className="pv-total"><small>Total</small> {pesos(total)}</span>}
+            {rejilla?.puede_enviar && rejilla.pedido && !rejilla.enviado && (
+              <button type="button" className="pv-enviar" onClick={() => mandar.open(true)}>Guardar y enviar</button>
+            )}
+            {rejilla?.puede_enviar && rejilla.enviado && (
+              <a className="pv-imprimir" href={urlHojas(rejilla.fecha)} target="_blank" rel="noreferrer">Imprimir hojas</a>
+            )}
+            {rejilla?.puede_reabrir && rejilla.enviado && (
+              <button type="button" className="pv-reabrir" onClick={() => reabrir.open(true)}>Reabrir</button>
+            )}
+          </div>
+        </header>
+
+        <section className="pv-filtros">
+          <label className="pv-campo">
+            <span className="pv-etq">Fecha</span>
+            <input type="date" value={fecha} onChange={e => setFecha(e.target.value)} />
+          </label>
           {rejilla && (
-            <span className={'pv-pildora' + (rejilla.cerrado ? ' cerrado' : '')}>
-              {rejilla.cerrado ? 'Cerrado (6:45)' : rejilla.pedido ? 'Abierto' : 'Sin capturar'}
-            </span>
+            <div className="pv-campo">
+              <span className="pv-etq">Estado</span>
+              <div className="pv-fila">
+                <span className={'pv-pildora' + (rejilla.reabierto && !rejilla.cerrado ? ' reabierto' : rejilla.cerrado ? ' cerrado' : '')}>
+                  {rejilla.enviado ? `Mandado · ${rejilla.cerrado_por}` : rejilla.cerrado ? (rejilla.reabierto ? 'Cerrado' : 'Cerrado (6:45)')
+                    : rejilla.reabierto ? 'Reabierto · falta Guardar y enviar'
+                    : rejilla.pedido ? 'Abierto' : 'Sin capturar'}
+                </span>
+                <span className={'pv-pildora' + (enVivo ? '' : ' caido')}
+                  title={enVivo ? 'Lo que guardan los demás aparece solo' : 'Sin conexión en vivo: reintentando'}>
+                  {enVivo ? 'En vivo' : 'Sin vivo'}
+                </span>
+              </div>
+            </div>
           )}
-          {rejilla && <span className="pv-total">Total {pesos(total)}</span>}
-        </div>
+          {vivos.length > 0 && (
+            <div className="pv-campo">
+              <span className="pv-etq">Conectados</span>
+              <div className="pv-fila">
+                {vivos.map(p => (
+                  <button key={p.usuario} type="button" className={`pv-quien pv-c${colorDe(p.usuario)}`}
+                    onClick={() => irA(p.celda)} disabled={!p.celda}
+                    title={p.celda ? 'Ir a donde está' : 'En la pantalla, sin celda'}>
+                    {p.nombre}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
         {error && <div className="pv-error" onClick={() => setError('')}>{error}</div>}
+        {mandar.item && rejilla && (
+          <ConfirmModal
+            title={`Mandar el pedido del ${fechaCorta(rejilla.fecha)}`}
+            description={rejilla.reabierto
+              ? <>Se cierra otra vez y el PDF sale por Telegram marcado <strong>CORREGIDO</strong>.</>
+              : <>Se cierra: nadie podrá moverlo y el PDF sale por Telegram al panadero.</>}
+            subdescription={`Total ${pesos(total)}. Si Telegram falla, el pedido sigue abierto y se puede volver a intentar.`}
+            confirmLabel="Guardar y enviar"
+            loadingLabel="Mandando…"
+            confirmStyle={{ background: 'var(--color-brand)' }}
+            onConfirm={() => mandar.confirm()}
+            onCancel={mandar.close}
+            loading={mandar.loading}
+            error={mandar.error}
+            icon={undefined} iconStyle={undefined} confirmClassName={undefined} onFallback={undefined}
+            fallbackLabel={undefined} fallbackDescription={undefined} passwordPrompt={undefined}
+          />
+        )}
+        {reabrir.item && rejilla && (
+          <ConfirmModal
+            title={`Reabrir el pedido del ${fechaCorta(rejilla.fecha)}`}
+            description={<>Se puede corregir hasta las 7:00. Al terminar hay que darle <strong>Guardar y enviar</strong>: el PDF sale otra vez, marcado CORREGIDO.</>}
+            subdescription="Si a las 7:00 nadie lo mandó, se manda solo con lo que tenga."
+            confirmLabel="Reabrir"
+            loadingLabel="Reabriendo…"
+            confirmStyle={{ background: 'var(--tv-warn)' }}
+            onConfirm={() => reabrir.confirm()}
+            onCancel={reabrir.close}
+            loading={reabrir.loading}
+            error={reabrir.error}
+            icon={undefined} iconStyle={undefined} confirmClassName={undefined} onFallback={undefined}
+            fallbackLabel={undefined} fallbackDescription={undefined} passwordPrompt={undefined}
+          />
+        )}
 
         {rejilla && (
-          <div className="pv-marco">
+          <div className="pv-marco" ref={marco}>
             <table className="pv-tabla">
               <thead>
                 <tr className="pv-grupos">
-                  <th className="pv-fija" colSpan={2} />
+                  <th className="pv-fija" colSpan={2} /><th />
                   {Object.entries(rejilla.grupos).map(([g, ds]) => <th key={g} colSpan={ds.length}>{g}</th>)}
                 </tr>
                 <tr className="pv-destinos">
                   <th className="pv-fija pv-clave">Clave</th>
                   <th className="pv-fija pv-producto">Producto</th>
+                  <th className="pv-precio">{editables.size > 1 ? `$ ${dp}` : 'Precio'}</th>
                   {rejilla.destinos.map(d => (
                     <th key={d} className={editables.has(d) ? 'pv-mia' : ''}>{d}</th>
                   ))}
@@ -105,39 +359,17 @@ export default function PedidoVivo() {
               </thead>
               {secciones.map(s => (
                 <tbody key={s.nombre}>
-                  <tr className="pv-seccion"><td colSpan={rejilla.destinos.length + 2}>{s.nombre}</td></tr>
-                  {s.panes.map(p => {
-                    const fila = filaDe.get(p.item_code) ?? 0;
-                    return (
-                      <tr key={p.item_code}>
-                        <td className="pv-fija pv-clave">{p.item_code}</td>
-                        <td className="pv-fija pv-producto">{p.producto}</td>
-                        {rejilla.destinos.map((d, col) => {
-                          const k = llave(d, p.item_code);
-                          const valor = texto[k] ?? String(rejilla.piezas[d]?.[p.item_code] || '');
-                          if (!editables.has(d) || rejilla.cerrado) {
-                            return <td key={d} className="pv-ajena">{valor}</td>;
-                          }
-                          return (
-                            <td key={d} className={'pv-celda ' + (estado[k] ?? '')}>
-                              <input
-                                id={idCelda(col, fila)} inputMode="numeric" value={valor}
-                                aria-label={`${p.producto} ${d}`}
-                                onChange={e => setTexto(t => ({ ...t, [k]: e.target.value }))}
-                                onBlur={() => guardar(d, p.item_code)}
-                                onKeyDown={e => bajar(e, col, fila)}
-                              />
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    );
-                  })}
+                  <tr className="pv-seccion"><td colSpan={rejilla.destinos.length + 3}>{s.nombre}</td></tr>
+                  {s.panes.map(p => (
+                    <Fila key={p.item_code} pan={p} fila={filaDe.get(p.item_code) ?? 0} destinos={rejilla.destinos}
+                      editables={editables} cerrado={rejilla.cerrado} precio={rejilla.precios[dp]?.[p.item_code] ?? 0}
+                      piezas={rejilla.piezas} texto={texto} estado={estado} porCelda={porCelda} acciones={acciones} />
+                  ))}
                 </tbody>
               ))}
               <tfoot>
                 <tr className="pv-totales">
-                  <td className="pv-fija" colSpan={2}>Total $</td>
+                  <td className="pv-fija" colSpan={3}>Total $</td>
                   {rejilla.destinos.map(d => <td key={d}>{rejilla.totales[d] ? pesos(rejilla.totales[d]) : ''}</td>)}
                 </tr>
               </tfoot>

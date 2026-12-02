@@ -178,16 +178,16 @@ class FrappeInventoryService extends FrappeBase {
   }
 
   /**
-   * Obtiene dinámicamente las presentaciones leyendo las opciones del Custom Field.
+   * Obtiene las presentaciones (opciones del campo de Item) por endpoint propio: lo lee cualquier nivel de oficina.
    * @returns {Promise<Array<Object>>} Lista de presentaciones
    */
   async getPresentaciones() {
     return this.#cachedFetch('presentaciones', async () => {
       try {
-        const data = await this._fetch('/api/resource/Custom%20Field?filters=[["dt","=","Item"],["fieldname","=","custom_presentación"]]&fields=["options"]');
-        if (data.data?.[0]?.options) {
-          return data.data[0].options.split('\n').map((opt: string) => ({ name: opt.trim() })).filter((opt: { name: string }) => opt.name);
-        }
+        // 01-dic: por endpoint, no por `Custom Field` (solo lo leen System Manager / Admin Sucursal: a Guillermo
+        // le llegaba vacío y «Unidad de medida» se le llenaba de presentaciones).
+        const data = await this._fetch('/api/method/gestion_panaderia.api.inventory_api.presentaciones');
+        if (Array.isArray(data?.message)) return data.message.map((name: string) => ({ name }));
       } catch (e) {
         console.warn("Error cargando presentaciones desde ERPNext", e);
         return [];

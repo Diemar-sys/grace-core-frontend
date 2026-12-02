@@ -9,7 +9,8 @@
 // (acumulado del día; el pan llega en varias entregas) mientras el día siga abierto (09-nov: lo
 // cierra Luis, ya no las 19:00). Lo que no anote se toma como lo que se mandó. Solo auditoría.
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { LayoutDashboard, Receipt, ShoppingBasket, Truck } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { ClipboardPen, LayoutDashboard, Receipt, ShoppingBasket, Truck } from 'lucide-react';
 import Layout from '../../../app/Layout';
 import useBorradorLocal from '../../../compartido/hooks/useBorradorLocal';
 import { auth } from '../../../compartido/services/frappeAuth';
@@ -100,6 +101,8 @@ const SECCIONES = [
   { id: 'envios', titulo: 'Envíos', Icono: Truck },
 ] as const;
 type Seccion = typeof SECCIONES[number]['id'];
+// Cortesía: a quién se le enseña el botón. La defensa es `CLIENTE_DESTINO` en pedido_vivo.py (mismas dos llaves).
+const CAPTURAN_PEDIDO = new Set(['DELI', 'ALEJANDRO TORRES']);
 
 function iniciales(nombre: string) {
   const p = nombre.split(/\s+/).filter(Boolean);
@@ -122,6 +125,7 @@ export default function MiCuenta() {
   const hoy = hoyISO();
   const [desde, setDesde] = useState(inicioDeMes(hoy));
   const [hasta, setHasta] = useState(hoy);
+  const navigate = useNavigate();
   const [seccion, setSeccion] = useState<Seccion>('resumen');
   const [cuenta, setCuenta] = useState<Cuenta | null>(null);
   const [error, setError] = useState('');
@@ -216,6 +220,11 @@ export default function MiCuenta() {
                   <Icono size={18} /> {titulo}
                 </button>
               ))}
+              {cuenta && CAPTURAN_PEDIDO.has(cuenta.cliente) && (
+                <button type="button" className="mc-menu-btn" onClick={() => navigate('/pedido-vivo')}>
+                  <ClipboardPen size={18} /> Pedido en vivo
+                </button>
+              )}
             </nav>
           </aside>
 

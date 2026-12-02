@@ -1,6 +1,6 @@
 # MAPA DEL FRONTEND — `bake-data-frontend`
 
-> Qué es cada archivo y dónde vive lo delicado. Actualizado 2026-11-27.
+> Qué es cada archivo y dónde vive lo delicado. Actualizado 2026-12-01.
 > Se pone al día al CERRAR EL DÍA, antes de generar el `commit_*.sh` (va en el mismo commit que el código).
 > La historia (fechas, mutantes, incidentes) vive en las bitácoras y en `git log`, no aquí.
 
@@ -88,7 +88,7 @@ Tests: `Panel.rutas.test.js`, `Recuperar.render.test.tsx`.
 |---|---|
 | `frappeCliente.ts` | `cliente_api`: miCuenta, miPedido, miFactura, confirmarLlegada. |
 | `MiCuenta.css` | Estilos de esta pantalla. |
-| `MiCuenta.tsx` | `/mi-cuenta` — portal del cliente: Resumen (debes, facturado, pagado, surtido, antigüedad), Facturas con «Ver» detalle, Pedidos con «Ver pan» (abajo: por departamento y TOTAL del servidor), Envíos agrupados por folio con «Ver» (`enviosAgrupados`). Lo único que escribe: «Te llegó» mientras Luis no cierre el día; lo tecleado se respalda en IndexedDB (`useBorradorLocal`, por usuario y día) y se borra al guardar. |
+| `MiCuenta.tsx` | `/mi-cuenta` — portal del cliente: Resumen (debes, facturado, pagado, surtido, antigüedad), Facturas con «Ver» detalle, Pedidos con «Ver pan» (abajo: por departamento y TOTAL del servidor), Envíos agrupados por folio con «Ver» (`enviosAgrupados`). DELI/P.REAL: botón «Pedido en vivo». Lo único que escribe: «Te llegó» mientras Luis no cierre el día; lo tecleado se respalda en IndexedDB (`useBorradorLocal`, por usuario y día) y se borra al guardar. |
 
 Tests: `frappeCliente.miFactura.test.ts`, `MiCuenta.render.test.tsx`.
 
@@ -224,7 +224,7 @@ Tests: `destinosEnvio.test.ts`.
 | `HojaDelDia.css` | Estilos de esta pantalla. |
 | `HojaDelDia.tsx` | `/hoja` — **cobro sin inventario por destino/día.** Captura ENVIADO por pan (colores vs PEDIDO), «+ charolas», buscador, borrador en IndexedDB, «Guardar todo», camioneta en 3 pasos (capturando / en ruta / liquidado con MERMA y corrección de ENVIADO), cobrar (siempre guarda antes), «Corregir» (si el servidor manda `corregible`: solo Luis/Administrator; sin plazo), «Cerrar/Reabrir llegada» (LLEGÓ lo cierra Luis, `puede_cerrar_llegada`), «+ Agregar pan» en hoja corregida (`AgregarPan`), Ticket, descuento DELI/ZAKIA, columna LLEGÓ (solo lectura) + «Ajustar a lo que llegó» (copia LLEGÓ→ENVIADO al borrador, no guarda; ni supuesto ni bolillo; no en hoja cobrada), vista Bolillo, pestaña Estado de cuenta (`?vista=estado`). 🔴 Venta, comisión, Se debe y descuento vienen del servidor; aquí solo se pintan. `peticionRef` descarta respuestas viejas. |
 | `ModalEntregaPueblo.tsx` | Entrega de un pueblo de UN día (botón por renglón en el Estado de cuenta): EFECTIVO que regresó + agua/luz/renta/sueldo/merma/otro (informe: pueden pasar del efectivo o ir sin efectivo); enseña DIFERENCIA (efectivo − pan) y ENTREGADO (efectivo − gastos) antes de guardar. La suma es cortesía (`compartido/utils/entregaPueblo.ts`); 🔴 decide el servidor. |
-| `useAvisoSinGuardar.ts` | Confirmar al salir con algo sin guardar. |
+| `useAvisoSinGuardar.ts` | Confirmar al salir con algo sin guardar (`beforeunload` + `confirm` en links/`data-sale`); `mensaje` propio opcional (lo usa Pedido en vivo reabierto). |
 | `VistaBolillo.tsx` | Vista Bolillo de la Hoja: PEDIDO vs SALIÓ por tanda; guarda solo lo cambiado. Camioneta: solo se congela en ruta (en el paso 3 se corrige). |
 
 Tests: `bolilloDia.test.ts`, `EstadoCuentaHoja.render.test.tsx`, `HojaDelDia.render.test.tsx`, `useAvisoSinGuardar.test.tsx`, `VistaBolillo.render.test.tsx`.
@@ -249,12 +249,13 @@ Tests: `ConteoFisico.test.js`, `Inventario.test.jsx`, `stockMP.test.js`.
 
 | Archivo | Qué es |
 |---|---|
-| `PedidoVivo.tsx` | `/pedido-vivo` — pedido en vivo (adiós Drive): la pestaña PRODUCCIÓN con una columna por destino (agrupados SUCURSALES/CLIENTES/PUEBLOS/CAMIONETAS), secciones, total $ por destino. Cada celda se guarda al salir (Enter baja). 🔴 Qué columna se edita, `$`, totales y cierre 6:45 vienen del servidor (`pedido_vivo.py`); Luis y Diemar todo, DELI y P.REAL la suya. |
-| `PedidoVivo.css` | Estilos: tarjeta bento, encabezados y CLAVE/PRODUCTO fijos, columna propia resaltada. |
-| `frappePedidoVivo.ts` | Servicio: `abrir(fecha)`, `guardarCelda`. |
-| `rejilla.ts` | PURO: `agruparPorSeccion` (O(n)), `piezasDeTexto` (enteros 0–9999, igual que el servidor). |
+| `PedidoVivo.tsx` | `/pedido-vivo` — pedido en vivo (adiós Drive): la pestaña PRODUCCIÓN con una columna por destino (agrupados SUCURSALES/CLIENTES/PUEBLOS/CAMIONETAS), secciones, total $ por destino. Cada celda se guarda al salir; flechas y Enter como Excel (al llegar selecciona). En vivo: celdas y presencia de los demás por socket. Fecha por defecto `diaDelPedido` (antes de 6:45 = hoy). «Guardar y enviar», «Reabrir» (hasta 7:00; reabierto sin mandar, salir pregunta) e «Imprimir hojas» (PDF del servidor). 🔴 Qué columna se edita, `$`, totales, cierre 6:45/7:00 y quién manda/reabre vienen del servidor (`pedido_vivo.py`); Luis y Diemar todo, DELI y P.REAL la suya. Una tecla repinta UNA fila (`React.memo` por fila). |
+| `PedidoVivo.css` | Estilos: tarjeta bento, encabezados y CLAVE/PRODUCTO fijos, columna propia resaltada, píldoras de estado (reabierto en ámbar). |
+| `frappePedidoVivo.ts` | Servicio: `abrir(fecha)`, `guardarCelda`, `guardarYEnviar`, `reabrir`, `estoy` (latido); `urlHojas` (PDF para imprimir). |
+| `realtime.ts` | Socket de Frappe a mano (cuarto `user:`): eventos y reconexión. |
+| `rejilla.ts` | PURO: `agruparPorSeccion` (O(n)), `piezasDeTexto` (enteros 0–9999, igual que el servidor), `aplicarCelda`, presencia (`vigentes`, colores), `diaDelPedido`, `hayQueAvisarAlSalir`, `pasoDeTecla`, `altoDelMarco` (el «Total $» siempre a la vista). |
 
-Tests: `rejilla.test.ts`.
+Tests: `rejilla.test.ts`, `realtime.test.ts`, `PedidoVivo.render.test.tsx` (enviar, reabrir, aviso al salir, flechas, imprimir), `PedidoVivo.velocidad.test.tsx` (una fila por tecla).
 
 ### `modulos/operaciones/pedido/`
 
@@ -487,7 +488,7 @@ Tests: `useAutoUppercase.test.jsx`, `useConexion.test.jsx`, `useInsumoForm.codig
 | `FrappeBase.ts` | Fetch, CSRF si existe, parseo de error. |
 | `frappeEgresos.ts` | Egresos, CxP, `marcarPagado(…, cobro?)`, `cobrosParaEgreso`. |
 | `frappeHoja.ts` | `hoja_api` (mismo nombre en camelCase): hoja, guardar, guardarTodo, confirmarEnvio, reabrirEnvio, guardarMerma, confirmar, corregir, cerrarLlegada, reabrirLlegada, cobrosDeFactura, deshacerCobro, panesParaAgregar, agregarPan, miHoja, guardarRegreso, vistaBolillo, guardarBolillo, destinos, deudores, estadoCuenta, liquidar, rentabilidadCamionetas, guardarMermasCamioneta, cerrarMermaCamioneta, reabrirMermaCamioneta, registrarEntrega, reporteGrupo, guardarCuentaPuertaReal. |
-| `frappeInventory.ts` | Catálogo: almacenes, grupos, UOM, CRUD de Item, stock, `siguienteCodigoInterno`. |
+| `frappeInventory.ts` | Catálogo: almacenes, grupos, UOM, CRUD de Item, stock, `siguienteCodigoInterno`. 🔴 `getPresentaciones` por `inventory_api.presentaciones`, NO por `Custom Field` (solo lo lee System Manager: a Guillermo le salían BIDON/PAQUETE en «Unidad de medida»). |
 | `frappePedido.ts` | Importar Excel, fechas, tablero, valorización, sugerencia de envío; `estadoDrive`/`cambiarDrive`/`buscarEnDrive` (`pedido_drive`). |
 | `frappePOS.ts` | Perfil POS, productos, `crearVentaOffline` (lo llama el outbox), corte, historial, cancelar. |
 | `frappeProduccion.ts` | BOM, costeo, entrada de pan, `entradoHoy`. |
@@ -497,7 +498,7 @@ Tests: `useAutoUppercase.test.jsx`, `useConexion.test.jsx`, `useInsumoForm.codig
 | `printService.ts` | Cliente del print-server (`/print/...`): tickets de venta, corte, traspaso, B2B, Hoja, nómina, egreso. |
 | `sucursalesConfig.ts` | Sucursales internas/extendidas del servidor, caché + pub/sub. 🔴 Sin destinos hardcodeados (fallback vacío). |
 
-Tests: `frappeAuth.recuperar.test.ts`, `frappePedido.test.ts`, `frappePurchase.buscar.test.js`, `frappeSales.buscar.test.js`, `frappeSales.cxc.test.js`, `frappeSales.facturaItems.test.ts`, `frappeSales.totales.test.js`, `frappeStock.envio.test.js`.
+Tests: `frappeAuth.recuperar.test.ts`, `frappeInventory.presentaciones.test.ts`, `frappePedido.test.ts`, `frappePurchase.buscar.test.js`, `frappeSales.buscar.test.js`, `frappeSales.cxc.test.js`, `frappeSales.facturaItems.test.ts`, `frappeSales.totales.test.js`, `frappeStock.envio.test.js`.
 
 ### `compartido/styles/`
 
