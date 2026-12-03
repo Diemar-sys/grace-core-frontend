@@ -46,6 +46,25 @@ describe('cuentaPuertaReal', () => {
     expect([s.tarjeta_banco, s.deuda_mas, s.final]).toEqual([50, 1000, 1010.01]);
   });
 
+  // 🔴 ESPEJO del caso 13 de test_hoja_calculo.py (02-dic): ABARROTES bruto $750 + su 20% $150 → entra $600 (lo cobrado)
+  it('ABARROTES bruto menos su 20%: a la DIFERENCIA FINAL entra lo cobrado, una vez', () => {
+    const a = cuentaDia({ fecha: 'f', nota: '', monto: 0, abarrote: 750, desc_abarrote: 150 }, {});
+    expect([a.abarrote, a.desc_abarrote, a.final]).toEqual([750, 150, 600]);
+  });
+
+  // 🔴 ESPEJO del caso 14 de test_hoja_calculo.py: PAGADO pone DEUDA ± FINAL en 0 en los dos sentidos; lo demás igual
+  it('PAGADO: DEUDA ± FINAL en 0 (debe o se le debe); DIFERENCIA FINAL intacta', () => {
+    for (const fila of [{ fecha: 'f', nota: '', monto: 1000 }, { fecha: 'f', nota: '', monto: 0, abarrote: 0, deposito: 300 }]) {
+      const libre = cuentaDia(fila, {}), pag = cuentaDia({ ...fila, pagado: true }, {});
+      expect([pag.final_mas, pag.final_menos]).toEqual([0, 0]);
+      expect(pag.final).toBe(libre.final);
+      expect(libre.final).not.toBe(0);
+      const { final_mas: _a, final_menos: _b, ...resto } = pag;
+      const { final_mas: _c, final_menos: _d, ...restoLibre } = libre;
+      expect(resto).toEqual(restoLibre);
+    }
+  });
+
   it('previsualizar: sin tecleo regresa lo del servidor; con tecleo recalcula días y TOTAL', () => {
     const dias = [{ fecha: 'a', nota: '', monto: 100, final: 100 }, { fecha: 'b', nota: '', monto: 50.1, final: 50.1 }];
     const total = { monto: 150.1, final: 150.1 };

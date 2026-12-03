@@ -408,6 +408,13 @@
 .sys-table.cam-tabla--grupo td.cell-right, .sys-table.cam-tabla--grupo thead th.cell-right { text-align: center; }
 .sys-table.cam-tabla--grupo td.cell-right { font-size: 14px; }
 .sys-table.cam-tabla--grupo td { font-variant-numeric: tabular-nums; }
+/* P.REAL (02-dic, Diemar): la tabla del jefe tiene ~22 columnas. Todas del MISMO ancho («homóloga») y holgadas
+   para que los montos no se aprieten; si no cabe en pantalla, se recorre de lado (cam-scroll). */
+.sys-table.cam-tabla--preal thead th, .sys-table.cam-tabla--preal td { min-width: 8.5rem; width: 8.5rem; }
+.sys-table.cam-tabla--preal td .cam-merma { width: 100%; box-sizing: border-box; }
+/* P.REAL: FECHA y PAGADO (ajústalos aquí) */
+.sys-table.cam-tabla--preal .cam-fecha { font-size: 14px; }
+.sys-table.cam-tabla--preal .cam-pagado input[type="checkbox"] { width: 18px; height: 18px; cursor: pointer; }
 
 /* Merma escrita a mano: input píldora + Cerrar/Reabrir */
 .cam-merma-celda { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }

@@ -118,10 +118,11 @@ export interface ReporteGrupoDatos {
   grupo: string; desde: string; hasta: string;
   columnas: ColumnaReporte[];
   /** `columnas` del destino (cada pueblo la suya, P.REAL la del jefe); sin ella, las del grupo.
-   *  `puede_capturar` (solo P.REAL): Luis/Administrator escriben las columnas `mano`. */
+   *  `puede_capturar` (solo P.REAL): Luis/Administrator escriben las columnas `mano`.
+   *  `puede_pagar` (solo P.REAL, 02-dic): Luis/Administrator/Diemar marcan PAGADO; cada día trae `pagado`. */
   destinos: { destino: string; columnas?: ColumnaReporte[]; total: Record<string, number>; sin_cobrar: number;
-              puede_capturar?: boolean;
-              dias: ({ fecha: string; nota: string; sin_cobrar?: number } & Record<string, number | string | undefined>)[] }[];
+              puede_capturar?: boolean; puede_pagar?: boolean;
+              dias: ({ fecha: string; nota: string; sin_cobrar?: number; pagado?: boolean } & Record<string, number | string | boolean | undefined>)[] }[];
   total: Record<string, number>;
 }
 
@@ -193,6 +194,10 @@ class HojaService extends FrappeBase {
   /** 24-nov: lo que Luis escribe de P.REAL (solo los campos que cambiaron; null = 0). Solo Luis/Administrator. */
   guardarCuentaPuertaReal(capturas: ({ fecha: string } & Record<string, string | number | null>)[]) {
     return this._post<{ guardadas: number }>('guardar_cuenta_preal', { capturas });
+  }
+  /** 02-dic: P.REAL — la casilla PAGADO de un día (DEUDA ± FINAL en 0). Solo Luis/Administrator/Diemar. */
+  marcarPagadoPuertaReal(fecha: string, pagado: boolean) {
+    return this._post<{ fecha: string; pagado: 0 | 1 }>('marcar_pagado_preal', { fecha, pagado });
   }
   /** 13-nov: entrega de un pueblo de UN día: el EFECTIVO que regresó + en qué gastó de él. Todo o nada. */
   registrarEntrega(factura: string, efectivo: number, gastos: GastoEntrega[]) {

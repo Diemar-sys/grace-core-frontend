@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import ReporteGrupo from './ReporteGrupo';
 import { hojaService } from '../../../compartido/services/frappeHoja';
 
-vi.mock('../../../compartido/services/frappeHoja', () => ({ hojaService: { reporteGrupo: vi.fn(), guardarCuentaPuertaReal: vi.fn() } }));
+vi.mock('../../../compartido/services/frappeHoja', () => ({ hojaService: { reporteGrupo: vi.fn(), guardarCuentaPuertaReal: vi.fn(), marcarPagadoPuertaReal: vi.fn() } }));
 const h = vi.mocked(hojaService);
 
 // 17-nov: la tabla del jefe — MONTO (efectivo) | 35% | fijos | gastos | TOTAL GASTOS | GANANCIA
@@ -111,5 +111,39 @@ describe('ReporteGrupo', () => {
     fireEvent.click(within(sec2).getByRole('button', { name: 'Guardar (1)' }));
     await vi.waitFor(() => expect(h.guardarCuentaPuertaReal).toHaveBeenCalledWith([{ fecha: '2026-11-16', nomina: 5829 }]));
     await vi.waitFor(() => expect(h.reporteGrupo).toHaveBeenCalledTimes(3));   // recarga: el servidor recalcula
+  });
+
+  // 02-dic: PAGADO (solo P.REAL). La casilla solo se mueve con `puede_pagar`; marcarla manda (fecha, true) y relee.
+  // Formas de mentir: que salga en otra sucursal, que alguien sin permiso la mueva, o que no relea (el 0 lo pone el servidor).
+  it('🔴 P.REAL: PAGADO solo con permiso; marcar manda la fecha y relee', async () => {
+    const datos = (puede: boolean) => {
+      const d = sucursales(false) as any;
+      d.destinos[0].puede_pagar = puede;
+      d.destinos[0].dias[1].pagado = true;
+      d.destinos.push({ destino: 'P.BOSQUE', sin_cobrar: 0, total: { venta: 10 }, dias: [{ fecha: '2026-11-16', nota: '', venta: 10 }] });
+      return d;
+    };
+    h.reporteGrupo.mockResolvedValue(datos(false));
+    const { unmount } = render(<ReporteGrupo grupo="SUCURSALES" desde="2026-11-16" hasta="2026-11-19" elegido="" onDestinos={vi.fn()} onError={vi.fn()} />);
+    const sec = (await screen.findByRole('heading', { name: 'P.REAL' })).closest('section')!;
+    const [c16, c19] = within(sec).getAllByRole('checkbox') as HTMLInputElement[];
+    expect([c16.checked, c19.checked, c16.disabled, c19.disabled]).toEqual([false, true, true, true]);
+    const bosque = screen.getByRole('heading', { name: 'P.BOSQUE' }).closest('section')!;
+    expect(within(bosque).queryAllByRole('checkbox')).toHaveLength(0);
+    expect(within(bosque).queryByText('PAGADO')).toBeNull();
+    unmount();
+
+    h.reporteGrupo.mockResolvedValue(datos(true));
+    h.marcarPagadoPuertaReal.mockResolvedValue({ fecha: '2026-11-16', pagado: 1 });
+    render(<ReporteGrupo grupo="SUCURSALES" desde="2026-11-16" hasta="2026-11-19" elegido="" onDestinos={vi.fn()} onError={vi.fn()} />);
+    const sec2 = (await screen.findByRole('heading', { name: 'P.REAL' })).closest('section')!;
+    fireEvent.click(within(sec2).getByLabelText('PAGADO 2026-11-16'));
+    await vi.waitFor(() => expect(h.marcarPagadoPuertaReal).toHaveBeenCalledWith('2026-11-16', true));
+    await vi.waitFor(() => expect(h.reporteGrupo).toHaveBeenCalledTimes(3));   // relee: DEUDA ± FINAL la pone el servidor
+    // al releer la tabla se pinta de nuevo; mientras uno va al servidor, las casillas están quietas
+    const sec3 = (await screen.findByRole('heading', { name: 'P.REAL' })).closest('section')!;
+    await vi.waitFor(() => expect(within(sec3).getByLabelText('PAGADO 2026-11-19')).not.toBeDisabled());
+    fireEvent.click(within(sec3).getByLabelText('PAGADO 2026-11-19'));
+    await vi.waitFor(() => expect(h.marcarPagadoPuertaReal).toHaveBeenCalledWith('2026-11-19', false));
   });
 });

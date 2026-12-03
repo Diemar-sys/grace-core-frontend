@@ -102,7 +102,7 @@
 .cuentas-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .cuentas-table thead th {
   position: sticky; top: 0; z-index: 1; background: var(--color-surface-sunk);
-  text-align: left; padding: 13px 18px; font-size: 11.5px; letter-spacing: .08em;
+  text-align: left; padding: 13px 18px; font-size: var(--th-size); letter-spacing: .08em;
   text-transform: uppercase; color: var(--color-text-soft); font-weight: 700; white-space: nowrap;
 }
 .cuentas-table tbody td { padding: 12px 18px; border-top: 1px solid var(--color-hairline); vertical-align: middle; }

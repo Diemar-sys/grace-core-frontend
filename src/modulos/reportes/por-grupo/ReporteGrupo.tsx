@@ -6,6 +6,8 @@
 // servidor (`hoja_api.reporte_grupo`, los números del Estado de cuenta); aquí no se suma dinero.
 // 24-nov: P.REAL trae la tabla del jefe; Luis/Administrator escriben las columnas `mano` (borrador local →
 // «Guardar»); las diferencias las recalcula el servidor al guardar.
+// 02-dic: columna PAGADO (solo P.REAL): Luis/Administrator/Diemar la marcan y DEUDA ± FINAL de ese día queda en 0
+// (lo decide el servidor; aquí solo se manda la casilla y se relee).
 import { useEffect, useMemo, useState } from 'react';
 import { hojaService, type ReporteGrupoDatos } from '../../../compartido/services/frappeHoja';
 import { pesos } from '../../../compartido/utils/formato';
@@ -33,6 +35,7 @@ export default function ReporteGrupo({ grupo, desde, hasta, elegido, onDestinos,
   const [recarga, setRecarga] = useState(0);
   const [guardando, setGuardando] = useState(false);
   const [escritas, setEscritas] = useState<Escritas>({});
+  const [marcando, setMarcando] = useState('');   // fecha cuya casilla PAGADO va al servidor
   useBorradorLocal('reporte-preal-cuenta', Object.keys(escritas).length ? escritas : null, setEscritas);
 
   // lo guardado de quien se captura (P.REAL), por fecha: para mandar solo lo que cambió
@@ -57,6 +60,18 @@ export default function ReporteGrupo({ grupo, desde, hasta, elegido, onDestinos,
     }
   };
 
+  const marcarPagado = async (fecha: string, pagado: boolean) => {
+    setMarcando(fecha);
+    try {
+      await hojaService.marcarPagadoPuertaReal(fecha, pagado);
+      setRecarga((n) => n + 1);
+    } catch (err: any) {
+      onError(err?.message || 'No se pudo marcar PAGADO');
+    } finally {
+      setMarcando('');
+    }
+  };
+
   useEffect(() => {
     if (!desde || !hasta) return;
     let vigente = true;
@@ -78,7 +93,9 @@ export default function ReporteGrupo({ grupo, desde, hasta, elegido, onDestinos,
 
   return (
     <>
-      {destinos.map((x) => { const cols = x.columnas ?? columnas; const v = x === capturable && vista ? vista : x; return (
+      {destinos.map((x) => { const cols = x.columnas ?? columnas; const v = x === capturable && vista ? vista : x;
+        const conPagado = x.puede_pagar !== undefined;   // solo P.REAL trae la casilla
+        return (
         <section className="cam-bloque" key={x.destino}>
           <div className="cam-bloque-head">
             <h2>{x.destino}</h2>
@@ -94,11 +111,12 @@ export default function ReporteGrupo({ grupo, desde, hasta, elegido, onDestinos,
             <p className="ped-nota ped-neg">Hay un monto que no es un número: corrígelo para guardar.</p>
           )}
           <div className="table-container cam-scroll">
-            <table className="sys-table cam-tabla cam-tabla--grupo">
+            <table className={`sys-table cam-tabla cam-tabla--grupo${conPagado ? ' cam-tabla--preal' : ''}`}>
               <thead>
                 <tr>
                   <th>Fecha</th>
                   {cols.map((c) => <th key={c.clave} className="cell-right">{c.titulo}</th>)}
+                  {conPagado && <th className="cam-pagado">PAGADO</th>}
                 </tr>
               </thead>
               <tbody>
@@ -125,6 +143,12 @@ export default function ReporteGrupo({ grupo, desde, hasta, elegido, onDestinos,
                       const n = d[c.clave];
                       return <td key={c.clave} className="cell-right">{n === undefined && d.nota === 'SIN COBRAR' ? '—' : celda(c.clave, n as number, '—')}</td>;
                     })}
+                    {conPagado && (
+                      <td className="cell-center cam-pagado">
+                        <input type="checkbox" aria-label={`PAGADO ${d.fecha}`} checked={!!d.pagado}
+                          disabled={!x.puede_pagar || marcando !== ''} onChange={(e) => marcarPagado(d.fecha, e.target.checked)} />
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -132,6 +156,7 @@ export default function ReporteGrupo({ grupo, desde, hasta, elegido, onDestinos,
                 <tr>
                   <td>TOTAL</td>
                   {cols.map((c) => <td key={c.clave} className="cell-right">{celda(c.clave, v.total[c.clave], pesos(0))}</td>)}
+                  {conPagado && <td />}
                 </tr>
               </tfoot>
             </table>

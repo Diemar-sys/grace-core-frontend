@@ -152,7 +152,7 @@
   background: var(--tv-carbon);
   color: var(--tv-cream);
   font-family: var(--tv-mono);
-  font-size: 10.5px;
+  font-size: var(--th-size);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.07em;
@@ -185,7 +185,7 @@
 .comprasv2 .comp-td-proveedor { font-weight: 600; color: var(--tv-ink); }
 
 /* montos: mono tabular, alineados a la derecha */
-.comprasv2 .sys-table .cell-right,
+.comprasv2 .sys-table td.cell-right,
 .comprasv2 .comp-td-monto,
 .comprasv2 .comp-td-monto-total {
   text-align: right;

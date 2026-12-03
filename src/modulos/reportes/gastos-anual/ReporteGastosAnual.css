@@ -176,7 +176,7 @@
 }
 
 .rga-tabla thead th {
-  font-size: 11px;
+  font-size: var(--th-size);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;

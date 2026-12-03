@@ -1,6 +1,6 @@
 # MAPA DEL FRONTEND — `bake-data-frontend`
 
-> Qué es cada archivo y dónde vive lo delicado. Actualizado 2026-12-01.
+> Qué es cada archivo y dónde vive lo delicado. Actualizado 2026-12-02.
 > Se pone al día al CERRAR EL DÍA, antes de generar el `commit_*.sh` (va en el mismo commit que el código).
 > La historia (fechas, mutantes, incidentes) vive en las bitácoras y en `git log`, no aquí.
 
@@ -338,9 +338,9 @@ Tests: `Liquidacion.render.test.tsx`, `mermaAgrupada.test.ts`.
 
 | Archivo | Qué es |
 |---|---|
-| `cuentaPuertaReal.ts` | P.REAL: lo tecleado → `capturasPorGuardar` (solo lo que cambió, por día) y `previsualizar`/`cuentaDia` (🔴 espejo de `hoja_calculo.cuenta_preal` en centavos, para ver las diferencias al teclear; manda el servidor al guardar). |
+| `cuentaPuertaReal.ts` | P.REAL: lo tecleado → `capturasPorGuardar` (solo lo que cambió, por día) y `previsualizar`/`cuentaDia` (🔴 espejo de `hoja_calculo.cuenta_preal` en centavos —ABARROTES bruto − su 20%, PAGADO = DEUDA ± finales en 0—, para ver las diferencias al teclear; manda el servidor al guardar). |
 | `ReportePorGrupo.tsx` | `/reportes/por-grupo` (solo Gerente; `/reportes/camionetas` redirige). Filtros en el renglón del título. Primero GRUPO (Camionetas, Pueblos, Clientes, Sucursales) y luego quién; los grupos que no son camioneta los pinta `ReporteGrupo.tsx`. Camionetas: Venta, gastos y vendido por categoría de cada camioneta por día. La merma se teclea en $: borrador local → Guardar → Cerrar por día (cerrada: «Reabrir» solo Luis/Administrator). Cuentas en `compartido/utils/reporteCamionetas.ts`; 🔴 el dinero viene sumado del servidor. |
-| `ReporteGrupo.tsx` | Tablas de Reportes → Pueblos / Clientes / Sucursales (un bloque por destino, un renglón por día). 🔴 Columnas y sumas vienen del servidor (`reporte_grupo`); solo pinta. Cada destino puede traer SUS columnas (pueblos: tabla del jefe, VEGIL con su 10%); las del grupo son las del total de abajo. GANANCIA con signo y color de texto. Tabla `cam-tabla--grupo` (encabezado en dos renglones, centrado). P.REAL (Sucursales): la tabla del jefe; con `puede_capturar` (Luis/Administrator) las columnas `mano` son casillas, borrador local → «Guardar» (`guardarCuentaPuertaReal`). Vive dentro de `ReportePorGrupo.tsx`. |
+| `ReporteGrupo.tsx` | Tablas de Reportes → Pueblos / Clientes / Sucursales (un bloque por destino, un renglón por día). 🔴 Columnas y sumas vienen del servidor (`reporte_grupo`); solo pinta. Cada destino puede traer SUS columnas (pueblos: tabla del jefe, VEGIL con su 10%); las del grupo son las del total de abajo. GANANCIA con signo y color de texto. Tabla `cam-tabla--grupo` (encabezado en dos renglones, centrado). P.REAL (Sucursales): la tabla del jefe; con `puede_capturar` (Luis/Administrator) las columnas `mano` son casillas, borrador local → «Guardar» (`guardarCuentaPuertaReal`). Columna PAGADO solo en P.REAL (`puede_pagar`: Luis/Administrator/Diemar → `marcarPagadoPuertaReal` y relee). Tabla `cam-tabla--preal`: columnas parejas de 8.5rem; FECHA/PAGADO ajustables en `Pedido.css`. Vive dentro de `ReportePorGrupo.tsx`. |
 
 Tests: `ReporteGrupo.render.test.tsx`, `cuentaPuertaReal.test.ts`.
 
@@ -505,7 +505,7 @@ Tests: `frappeAuth.recuperar.test.ts`, `frappeInventory.presentaciones.test.ts`,
 | Archivo | Qué es |
 |---|---|
 | `Compras.css` | También Egresos. |
-| `global.css` | Estilos de esta pantalla. |
+| `global.css` | Tokens del diseño y clases compartidas. `--th-size` = tamaño de TODO encabezado de tabla (13px, tablet 12px); la regla de montos va solo en `td.cell-right`. |
 | `NuevaCompra.css` | Shell de varios modales. |
 | `NuevoInsumo.css` | Estilos de esta pantalla. |
 | `Panel.css` | También Consultas/Egresos/Producción/Catálogo. |

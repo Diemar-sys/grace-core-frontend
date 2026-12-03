@@ -35,7 +35,7 @@ export function capturasPorGuardar(escritas: Escritas, guardado: (fecha: string,
 }
 
 export const CAMPOS_MANO = ['s_tarjeta', 'banco', 'c_tarjeta', 'deposito', 'nomina', 'seguro', 'otro'] as const;
-type Fila = { fecha: string; nota: string } & Record<string, number | string | undefined | null>;
+type Fila = { fecha: string; nota: string; pagado?: boolean } & Record<string, number | string | boolean | undefined | null>;
 
 const cent = (n: unknown) => Math.round(Number(n ?? 0) * 100);
 
@@ -47,14 +47,17 @@ export function cuentaDia(fila: Fila, escritas: Escritas): Record<string, number
     const tecleado = texto === undefined ? undefined : leerMonto(texto);
     c[k] = tecleado === undefined ? cent(fila[k]) : cent(tecleado);
   }
-  const monto = cent(fila.monto), descuento = cent(fila.descuento), abarrote = cent(fila.abarrote);
+  // 02-dic: ABARROTES llega BRUTO (monto real) con su 20% aparte; a la cuenta entra lo cobrado (bruto − 20%)
+  const monto = cent(fila.monto), descuento = cent(fila.descuento), abarrote = cent(fila.abarrote), descAbarrote = cent(fila.desc_abarrote);
   const diferencia = monto - descuento;
   const difEfectivo = diferencia - c.c_tarjeta;
   const difDeposito = difEfectivo - c.deposito;
-  const final = difDeposito + c.nomina + c.seguro + abarrote + c.otro;
+  const final = difDeposito + c.nomina + c.seguro + (abarrote - descAbarrote) + c.otro;
   const r = { monto, descuento, diferencia, ...c, tarjeta_banco: c.s_tarjeta - c.banco, dif_efectivo: difEfectivo,
     dif_deposito: difDeposito, deuda_mas: Math.max(difDeposito, 0), deuda_menos: Math.max(-difDeposito, 0), abarrote,
-    final, final_mas: Math.max(final, 0), final_menos: Math.min(final, 0) };
+    desc_abarrote: descAbarrote,
+    // PAGADO (02-dic): DEUDA ± FINAL en 0; la DIFERENCIA FINAL se queda
+    final, final_mas: fila.pagado ? 0 : Math.max(final, 0), final_menos: fila.pagado ? 0 : Math.min(final, 0) };
   return Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v / 100]));
 }
 

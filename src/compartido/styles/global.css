@@ -7,6 +7,9 @@
 
 /* ══ VARIABLES ══════════════════════════════════════════ */
 :root {
+  /* 02-dic (Diemar: «hay que homologar»): UN tamaño para TODO encabezado de tabla. Antes: 10.5px los de texto y
+     16px los de montos (la regla de montos de las celdas también pegaba en el th.cell-right). Cámbialo aquí. */
+  --th-size: 13px;
   /* Paleta base retargeteada a Talavera/Grace (carbón+coral+harina). Los
      nombres legacy --color-* se conservan para no tocar cada CSS de vista. */
   --color-brand:        #c8503c;  /* coral listón (antes café) */
@@ -495,7 +498,7 @@
 
 /* Tabla anidada dentro del detalle */
 .sys-table--nested { box-shadow: none; border-radius: 10px 10px 0 0; overflow: hidden; }
-.sys-table--nested thead th { padding: 10px 16px; font-size: 13px; }
+.sys-table--nested thead th { padding: 10px 16px; font-size: var(--th-size); }
 .sys-table--nested td { padding: 12px 16px; font-size: 16px; }
 .sys-table--nested .cell-name { font-size: 17px; }
 
@@ -669,7 +672,8 @@ td.col-actions > * { display: inline-flex; margin: 0 5px; vertical-align: middle
 
 /* Tablet portrait (769–1024px): compactar tablas y filtros */
 @media (max-width: 1024px) {
-  .sys-table thead th   { padding: 10px 12px; font-size: 12px; }
+  :root                 { --th-size: 12px; }
+  .sys-table thead th   { padding: 10px 12px; }
   .sys-table td         { padding: 11px 12px; font-size: 14px; }
   .sys-table .cell-name { font-size: 14px; }
   .sys-table .cell-qty  { font-size: 15px; }
@@ -836,7 +840,7 @@ td.col-actions > * { display: inline-flex; margin: 0 5px; vertical-align: middle
   background: var(--tv-carbon);
   color: var(--tv-cream);
   font-family: var(--tv-mono);
-  font-size: 10.5px;
+  font-size: var(--th-size);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.07em;
@@ -861,10 +865,11 @@ td.col-actions > * { display: inline-flex; margin: 0 5px; vertical-align: middle
   font-weight: 700;
   color: var(--tv-marca);
 }
-/* Montos: mono tabular, más grandes (homologado con Compras) */
-.sys-table .cell-right,
+/* Montos: mono tabular, más grandes (homologado con Compras). SOLO celdas: en el encabezado (th.cell-right)
+   lo agrandaba a 16px y lo dejaba distinto de los demás (02-dic). */
+.sys-table td.cell-right,
 .sys-table td[align="right"],
-.sys-table .cell-num {
+.sys-table td.cell-num {
   text-align: right;
   font-family: var(--tv-mono);
   font-variant-numeric: tabular-nums;
