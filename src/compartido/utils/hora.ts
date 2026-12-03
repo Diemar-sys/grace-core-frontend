@@ -79,3 +79,11 @@ export function rangoFechas(desde: string, hasta: string): string {
   if (m1 !== m2) return `${d1} ${MESES[m1 - 1]} – ${d2} ${MESES[m2 - 1]} ${a2}`;
   return d1 === d2 ? `${d1} ${MESES[m1 - 1]} ${a1}` : `${d1} – ${d2} ${MESES[m1 - 1]} ${a1}`;
 }
+
+/** Rango de fechas (03-dic, Diemar): si «Desde» cae en día 1, «Hasta» salta al último día de ESE mes;
+ *  cualquier otro día deja «Hasta» como estaba. Local, sin `toISOString` (en México daría el día anterior). */
+export function hastaFinDeMes(desde: string, hasta: string): string {
+  if (!/^\d{4}-\d{2}-01$/.test(desde)) return hasta;
+  const [a, m] = partes(desde);
+  return `${desde.slice(0, 8)}${String(new Date(a, m, 0).getDate()).padStart(2, '0')}`;
+}

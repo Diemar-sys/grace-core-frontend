@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { globSync, readFileSync } from 'node:fs';
-import { horaFrappe, horaLocal, haceCuanto, nombreCorto, hoyISO } from './hora';
+import { horaFrappe, horaLocal, haceCuanto, nombreCorto, hoyISO, hastaFinDeMes } from './hora';
 
 // 07-oct: «hoy» salía de `toISOString()` (UTC). En México, después de las 18:00 ya es mañana en UTC:
 // el pedido proponía el día siguiente y ventas/envíos/egresos se fechaban al día siguiente.
@@ -86,5 +86,23 @@ describe('nombreCorto', () => {
   it('tolera vacio', () => {
     expect(nombreCorto('')).toBe('');
     expect(nombreCorto(undefined)).toBe('');
+  });
+});
+
+// 03-dic (Diemar): «Desde» en día 1 → «Hasta» al fin de ESE mes; otro día no toca «Hasta».
+// Formas de mentir: 30 fijo, febrero bisiesto, mes 12 (se va a enero), UTC (día anterior), pisar «Hasta» en otro día.
+describe('hastaFinDeMes', () => {
+  it('día 1 → último día de ese mes, con meses de 28/29/30/31 y diciembre', () => {
+    expect(hastaFinDeMes('2026-11-01', '2026-11-03')).toBe('2026-11-30');
+    expect(hastaFinDeMes('2026-12-01', '')).toBe('2026-12-31');
+    expect(hastaFinDeMes('2026-02-01', 'x')).toBe('2026-02-28');
+    expect(hastaFinDeMes('2028-02-01', 'x')).toBe('2028-02-29');
+    expect(hastaFinDeMes('2026-01-01', 'x')).toBe('2026-01-31');
+  });
+  it('otro día, vacío o basura: «Hasta» se queda como estaba', () => {
+    expect(hastaFinDeMes('2026-11-02', '2026-11-15')).toBe('2026-11-15');
+    expect(hastaFinDeMes('2026-11-10', '')).toBe('');
+    expect(hastaFinDeMes('', '2026-11-15')).toBe('2026-11-15');
+    expect(hastaFinDeMes('2026-11-011', 'h')).toBe('h');
   });
 });

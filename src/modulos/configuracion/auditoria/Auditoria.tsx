@@ -4,6 +4,7 @@ import Layout from '../../../app/Layout';
 import { auditoriaService } from './frappeAuditoria';
 import { parseErrorFrappe } from '../../../compartido/utils/errorFrappe';
 import ModalError from '../../../compartido/components/modals/ModalError';
+import { hastaFinDeMes } from '../../../compartido/utils/hora';
 
 const fmt = (n: any) =>
   Number(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -88,7 +89,7 @@ export default function Auditoria() {
           </div>
           <div className="filtro-group filtro-sm">
             <label>Desde</label>
-            <input type="date" value={desde} onChange={(e: ChangeEvent<HTMLInputElement>) => setDesde(e.target.value)} />
+            <input type="date" value={desde} onChange={(e: ChangeEvent<HTMLInputElement>) => { setDesde(e.target.value); setHasta(hastaFinDeMes(e.target.value, hasta)); }} />
           </div>
           <div className="filtro-group filtro-sm">
             <label>Hasta</label>

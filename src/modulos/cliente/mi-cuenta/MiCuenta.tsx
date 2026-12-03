@@ -14,7 +14,7 @@ import { ClipboardPen, LayoutDashboard, Receipt, ShoppingBasket, Truck } from 'l
 import Layout from '../../../app/Layout';
 import useBorradorLocal from '../../../compartido/hooks/useBorradorLocal';
 import { auth } from '../../../compartido/services/frappeAuth';
-import { fechaCorta, fechaLarga, hoyISO, rangoFechas } from '../../../compartido/utils/hora';
+import { fechaCorta, fechaLarga, hastaFinDeMes, hoyISO, rangoFechas } from '../../../compartido/utils/hora';
 import { numero, pesos } from '../../../compartido/utils/formato';
 import { coincidePan, normalizarBusqueda } from '../../../compartido/utils/buscarPan';
 import { estadoEnviado } from '../../../compartido/utils/hojaDia';
@@ -232,7 +232,7 @@ export default function MiCuenta() {
             <header className="mc-cabecera">
               <h2>{seccion === 'resumen' ? 'Mi cuenta' : SECCIONES.find(x => x.id === seccion)?.titulo}</h2>
               <div className="mc-filtros">
-                <label>Desde <input type="date" value={desde} max={hasta} onChange={e => setDesde(e.target.value)} /></label>
+                <label>Desde <input type="date" value={desde} max={hasta} onChange={e => { setDesde(e.target.value); setHasta(hastaFinDeMes(e.target.value, hasta)); }} /></label>
                 <label>Hasta <input type="date" value={hasta} min={desde} onChange={e => setHasta(e.target.value)} /></label>
               </div>
             </header>

@@ -16,7 +16,7 @@ import { hojaService } from '../../../compartido/services/frappeHoja';
 import '../../../compartido/styles/global.css';
 import '../../../compartido/styles/Compras.css';
 import '../../../compartido/styles/Pedido.css';
-import { hoyISO } from '../../../compartido/utils/hora';
+import { hastaFinDeMes, hoyISO } from '../../../compartido/utils/hora';
 import { pesos } from '../../../compartido/utils/formato';
 import {
   COLUMNAS, claveMerma, conMerma, csvCamionetas, fechaConDia, mermasPorGuardar, totales, totalesCategoria,
@@ -282,7 +282,7 @@ export default function ReportePorGrupo() {
           <div className="filtro-group filtro-sm">
             <label htmlFor="cam-desde">Desde</label>
             <input id="cam-desde" type="date" className="comp-date-input" value={desde} max={hasta}
-              onChange={(e) => setDesde(e.target.value)} />
+              onChange={(e) => { setDesde(e.target.value); setHasta(hastaFinDeMes(e.target.value, hasta)); }} />
           </div>
           <div className="filtro-group filtro-sm">
             <label htmlFor="cam-hasta">Hasta</label>

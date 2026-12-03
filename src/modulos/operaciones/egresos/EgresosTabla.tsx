@@ -2,6 +2,7 @@
 import React from 'react';
 import { CategoriaConfig } from './egresosTypes';
 import { fmtN } from './egresosConstants';
+import { hastaFinDeMes } from '../../../compartido/utils/hora';
 
 export interface EgresoItem {
   name: string;
@@ -155,7 +156,7 @@ export const EgresosTabla: React.FC<EgresosTablaProps> = ({
             type="date"
             className="comp-date-input"
             value={desde}
-            onChange={e => setDesde(e.target.value)}
+            onChange={e => { setDesde(e.target.value); setHasta(hastaFinDeMes(e.target.value, hasta)); }}
           />
         </div>
         <div className="filtro-group filtro-sm">

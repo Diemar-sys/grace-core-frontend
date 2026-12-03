@@ -530,7 +530,7 @@ Tests: `frappeAuth.recuperar.test.ts`, `frappeInventory.presentaciones.test.ts`,
 | `errorFrappe.ts` | Traduce errores crudos de Frappe (HTML, stack) a mensajes para el usuario; `logError`. |
 | `formato.ts` | `numero`/`pesos`/`cantidad` para México (coma de miles), sin `Intl` currency. |
 | `hojaDia.ts` | Hoja del día: bloques por categoría, `totalCapturado`, `estadoEnviado`, `ticketDeHoja`, `conDescuento`, borrador por fecha/destino, `conLlegadas`, `ajustesALoQueLlego`. |
-| `hora.ts` | Fechas y horas: `hoyISO` LOCAL (🔴 nunca `toISOString`), `horaFrappe` (TIME sin cero a la izquierda), `haceCuanto`, fechas corta/larga, rangos. |
+| `hora.ts` | Fechas y horas: `hoyISO` LOCAL (🔴 nunca `toISOString`), `horaFrappe` (TIME sin cero a la izquierda), `haceCuanto`, fechas corta/larga, rangos. `hastaFinDeMes`: «Desde» en día 1 → «Hasta» al fin de ese mes; lo usa TODA pantalla con rango de fechas (pantalla nueva con rango, también). |
 | `itemGroups.ts` | Árbol de Item Group por nested set: `hojasDe`, `bucketsCategorias`. |
 | `liquidacion.ts` | Vendido, comisión 10% + `COMISION_FIJA` (espejo de `hoja_calculo.COMISION_FIJA`). |
 | `mantenimiento.ts` | Lee `/mantenimiento/aviso` (nginx del SPA) y saca la cuenta regresiva. |

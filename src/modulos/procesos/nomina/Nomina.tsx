@@ -11,7 +11,7 @@ import {
 import { imprimirNominaTermico } from '../../../compartido/services/printService';
 import { calcRenglon, sumarTotales, payloadTicketNomina } from './nominaTotales';
 import { pesos } from '../../../compartido/utils/formato';
-import { hoyISO } from '../../../compartido/utils/hora';
+import { hastaFinDeMes, hoyISO } from '../../../compartido/utils/hora';
 import ConfirmModal from '../../../compartido/components/modals/ConfirmModal';
 import './Nomina.css'; // <-- Tu CSS hace toda la magia aquí
 
@@ -733,7 +733,7 @@ function Reporte({ flash }: { flash: Flash }) {
   return (
     <div className="nomina-reporte">
       <div className="nomina-cabecera">
-        <label>Desde<input type="date" value={desde} onChange={e => setDesde(e.target.value)} /></label>
+        <label>Desde<input type="date" value={desde} onChange={e => { setDesde(e.target.value); setHasta(hastaFinDeMes(e.target.value, hastaEstado)); }} /></label>
         <label>Hasta<input type="date" value={hastaEstado} onChange={e => setHasta(e.target.value)} /></label>
       </div>
       <table className="sys-table nomina-lista">

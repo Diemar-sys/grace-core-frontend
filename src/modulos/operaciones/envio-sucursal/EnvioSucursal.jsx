@@ -14,6 +14,7 @@ import useSucursales from "./useSucursales";
 import { horaFrappe, horaLocal } from "../../../compartido/utils/hora";
 import "../../../compartido/styles/global.css";
 import "../../../compartido/styles/Compras.css";
+import { hastaFinDeMes } from '../../../compartido/utils/hora';
 
 const fmt = (n) => Number(n || 0).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmtQty = (n) => Number(n || 0).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -237,7 +238,7 @@ function EnvioSucursal() {
           <div className="filtro-group filtro-sm">
             <label>Desde</label>
             <input type="date" className="comp-date-input" value={desde}
-              onChange={e => setDesde(e.target.value)} />
+              onChange={e => { setDesde(e.target.value); setHasta(hastaFinDeMes(e.target.value, hasta)); }} />
           </div>
           <div className="filtro-group filtro-sm">
             <label>Hasta</label>

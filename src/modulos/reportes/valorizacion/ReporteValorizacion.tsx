@@ -12,7 +12,7 @@ import { pedidoService } from '../../../compartido/services/frappePedido';
 import type { Valorizacion } from '../../../compartido/services/frappePedido';
 import '../../../compartido/styles/global.css';
 import '../../../compartido/styles/Pedido.css';
-import { hoyISO } from '../../../compartido/utils/hora';
+import { hastaFinDeMes, hoyISO } from '../../../compartido/utils/hora';
 
 const hoy = () => hoyISO();
 
@@ -69,7 +69,7 @@ export default function ReporteValorizacion() {
           <div className="ped-field">
             <label htmlFor="val-desde">Desde</label>
             <input id="val-desde" type="date" value={desde} max={hasta}
-              onChange={(e) => setDesde(e.target.value)} />
+              onChange={(e) => { setDesde(e.target.value); setHasta(hastaFinDeMes(e.target.value, hasta)); }} />
           </div>
           <div className="ped-field">
             <label htmlFor="val-hasta">Hasta</label>

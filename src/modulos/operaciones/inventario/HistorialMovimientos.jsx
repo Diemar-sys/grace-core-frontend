@@ -3,7 +3,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { fmtUom } from '../../../compartido/utils/uom';
 import { stockService } from '../../../compartido/services/frappeStock';
 import { pesos } from '../../../compartido/utils/formato';
-import { hoyISO } from '../../../compartido/utils/hora';
+import { hastaFinDeMes, hoyISO } from '../../../compartido/utils/hora';
 
 function hace7ISO() {
   const d = new Date(); d.setDate(d.getDate() - 7);
@@ -96,7 +96,7 @@ function HistorialMovimientos({ almacenes }) {
         </div>
         <div className="filtro-group">
           <label>Desde</label>
-          <input type="date" value={desde} onChange={e => setDesde(e.target.value)} />
+          <input type="date" value={desde} onChange={e => { setDesde(e.target.value); setHasta(hastaFinDeMes(e.target.value, hasta)); }} />
         </div>
         <div className="filtro-group">
           <label>Hasta</label>

@@ -4,7 +4,7 @@ import Layout from '../../../app/Layout';
 import { ventasService } from '../../../compartido/services/frappeSales';
 import { fmtUom } from '../../../compartido/utils/uom';
 import '../../../compartido/styles/global.css';
-import { hoyISO } from '../../../compartido/utils/hora';
+import { hastaFinDeMes, hoyISO } from '../../../compartido/utils/hora';
 
 
 function primerDiaMesISO() {
@@ -100,7 +100,7 @@ function ReportesVentasCategoria() {
         <div className="filtros-section" style={{ flexWrap: 'wrap' }}>
           <div className="filtro-group">
             <label>Desde</label>
-            <input type="date" value={desde} onChange={e => setDesde(e.target.value)} />
+            <input type="date" value={desde} onChange={e => { setDesde(e.target.value); setHasta(hastaFinDeMes(e.target.value, hasta)); }} />
           </div>
           <div className="filtro-group">
             <label>Hasta</label>

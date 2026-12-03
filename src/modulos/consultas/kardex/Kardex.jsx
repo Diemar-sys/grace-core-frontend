@@ -4,7 +4,7 @@ import Layout from '../../../app/Layout';
 import { kardexService } from './frappeKardex';
 import { inventory } from '../../../compartido/services/frappeInventory';
 import '../../../compartido/styles/global.css';
-import { hoyISO } from '../../../compartido/utils/hora';
+import { hastaFinDeMes, hoyISO } from '../../../compartido/utils/hora';
 import { consumoEntreConteos } from './kardex';
 
 // Cantidades (kg/pza/lt), no moneda.
@@ -166,7 +166,7 @@ function Kardex() {
           </div>
           <div className="filtro-group">
             <label>Desde</label>
-            <input type="date" value={desde} max={hasta} onChange={e => setDesde(e.target.value)} />
+            <input type="date" value={desde} max={hasta} onChange={e => { setDesde(e.target.value); setHasta(hastaFinDeMes(e.target.value, hasta)); }} />
           </div>
           <div className="filtro-group">
             <label>Hasta</label>

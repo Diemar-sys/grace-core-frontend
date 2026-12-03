@@ -15,6 +15,7 @@ import { fmtUom } from "../../../compartido/utils/uom";
 import "../../../compartido/styles/global.css";
 import "../../../compartido/styles/Compras.css";
 import { numero } from '../../../compartido/utils/formato';
+import { hastaFinDeMes } from '../../../compartido/utils/hora';
 
 const fmt = (n) => Number(n || 0).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const ESTADO_DOCSTATUS = { registrada: 1, preventa: 0, cancelada: 2 };
@@ -312,7 +313,7 @@ function VentaB2B() {
               <div className="filtro-group filtro-sm">
                 <label>Desde</label>
                 <input type="date" className="comp-date-input" value={desde}
-                  onChange={e => setDesde(e.target.value)} />
+                  onChange={e => { setDesde(e.target.value); setHasta(hastaFinDeMes(e.target.value, hasta)); }} />
               </div>
               <div className="filtro-group filtro-sm">
                 <label>Hasta</label>

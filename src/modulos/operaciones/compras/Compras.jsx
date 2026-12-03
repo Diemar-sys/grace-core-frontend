@@ -6,6 +6,7 @@ import useCompras, { ESTADO_DOCSTATUS } from "./useCompras";
 import { haceCuanto, nombreCorto } from "../../../compartido/utils/hora";
 import "../../../compartido/styles/global.css";
 import "../../../compartido/styles/Compras.css";
+import { hastaFinDeMes } from '../../../compartido/utils/hora';
 
 const fmt = (n) => Number(n || 0).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -180,7 +181,7 @@ function Compras() {
               </div>
               <div className="filtro-group filtro-sm">
                 <label>Desde</label>
-                <input type="date" className="comp-date-input" value={desde} onChange={e => setDesde(e.target.value)} />
+                <input type="date" className="comp-date-input" value={desde} onChange={e => { setDesde(e.target.value); setHasta(hastaFinDeMes(e.target.value, hasta)); }} />
               </div>
               <div className="filtro-group filtro-sm">
                 <label>Hasta</label>

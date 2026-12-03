@@ -20,7 +20,7 @@ import { claseDiferencia, conSigno, razonesGasto } from '../../../compartido/uti
 import { fechaConDia } from '../../../compartido/utils/reporteCamionetas';
 import DeshacerCobro from './DeshacerCobro';
 import ModalError from '../../../compartido/components/modals/ModalError';
-import { hoyISO, rangoFechas } from '../../../compartido/utils/hora';
+import { hastaFinDeMes, hoyISO, rangoFechas } from '../../../compartido/utils/hora';
 import { hojaService, type DeudorHoja, type DiaCuenta, type EstadoCuenta } from '../../../compartido/services/frappeHoja';
 import { grupoCobro, ventasService } from '../../../compartido/services/frappeSales';
 import { semanaDe } from '../../../compartido/utils/hojaDia';
@@ -188,7 +188,7 @@ export default function EstadoCuentaHoja() {
         </label>
         <label className="hoja-dia__campo">
           Desde
-          <input type="date" value={desde} max={hasta} onChange={e => { const v = e.target.value; if (v) setRango(x => ({ ...x, desde: v })); }} />
+          <input type="date" value={desde} max={hasta} onChange={e => { const v = e.target.value; if (v) setRango(x => ({ ...x, desde: v, hasta: hastaFinDeMes(v, x.hasta) })); }} />
         </label>
         <label className="hoja-dia__campo">
           Hasta

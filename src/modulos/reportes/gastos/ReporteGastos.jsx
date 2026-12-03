@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import Layout from '../../../app/Layout';
 import { reportesService } from './frappeReportes';
 import '../../../compartido/styles/global.css';
-import { hoyISO } from '../../../compartido/utils/hora';
+import { hastaFinDeMes, hoyISO } from '../../../compartido/utils/hora';
 
 function iso(d) { return hoyISO(d); }
 
@@ -92,7 +92,7 @@ function ReporteGastos() {
         <div className="filtros-section" style={{ flexWrap: 'wrap' }}>
           <div className="filtro-group filtro-sm">
             <label>Desde</label>
-            <input type="date" value={desde} onChange={e => setDesde(e.target.value)} />
+            <input type="date" value={desde} onChange={e => { setDesde(e.target.value); setHasta(hastaFinDeMes(e.target.value, hasta)); }} />
           </div>
           <div className="filtro-group filtro-sm">
             <label>Hasta</label>
