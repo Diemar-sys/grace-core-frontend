@@ -52,10 +52,11 @@ export function cuentaDia(fila: Fila, escritas: Escritas): Record<string, number
   const diferencia = monto - descuento;
   const difEfectivo = diferencia - c.c_tarjeta;
   const difDeposito = difEfectivo - c.deposito;
-  const final = difDeposito + c.nomina + c.seguro + (abarrote - descAbarrote) + c.otro;
+  const abarroteNeto = abarrote - descAbarrote;   // 03-dic: ABARROTES A PAGAR, el mismo que entra a la cuenta
+  const final = difDeposito + c.nomina + c.seguro + abarroteNeto + c.otro;
   const r = { monto, descuento, diferencia, ...c, tarjeta_banco: c.s_tarjeta - c.banco, dif_efectivo: difEfectivo,
     dif_deposito: difDeposito, deuda_mas: Math.max(difDeposito, 0), deuda_menos: Math.max(-difDeposito, 0), abarrote,
-    desc_abarrote: descAbarrote,
+    desc_abarrote: descAbarrote, abarrote_neto: abarroteNeto,
     // PAGADO (02-dic): DEUDA ± FINAL en 0; la DIFERENCIA FINAL se queda
     final, final_mas: fila.pagado ? 0 : Math.max(final, 0), final_menos: fila.pagado ? 0 : Math.min(final, 0) };
   return Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v / 100]));

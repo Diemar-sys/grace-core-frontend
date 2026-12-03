@@ -49,7 +49,7 @@ describe('cuentaPuertaReal', () => {
   // 🔴 ESPEJO del caso 13 de test_hoja_calculo.py (02-dic): ABARROTES bruto $750 + su 20% $150 → entra $600 (lo cobrado)
   it('ABARROTES bruto menos su 20%: a la DIFERENCIA FINAL entra lo cobrado, una vez', () => {
     const a = cuentaDia({ fecha: 'f', nota: '', monto: 0, abarrote: 750, desc_abarrote: 150 }, {});
-    expect([a.abarrote, a.desc_abarrote, a.final]).toEqual([750, 150, 600]);
+    expect([a.abarrote, a.desc_abarrote, a.abarrote_neto, a.final]).toEqual([750, 150, 600, 600]);
   });
 
   // 🔴 ESPEJO del caso 14 de test_hoja_calculo.py: PAGADO pone DEUDA ± FINAL en 0 en los dos sentidos; lo demás igual
