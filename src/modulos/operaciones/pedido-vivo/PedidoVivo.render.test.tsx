@@ -167,7 +167,9 @@ describe('PedidoVivo — Reabrir (01-dic)', () => {
     expect(salir()).toBe(true);
     await mandar();
     await screen.findByText('Mandado · LUIS');
-    expect(salir()).toBe(false);
+    // waitFor: el listener se quita en el cleanup del useEffect (después del pintado); con la suite cargada
+    // findByText llegaba antes y el test tronaba al azar (preflight 04-dic).
+    await waitFor(() => expect(salir()).toBe(false));
     expect(screen.getByText('Reabrir')).toBeInTheDocument();    // antes de las 7 se puede volver a corregir
   });
 
