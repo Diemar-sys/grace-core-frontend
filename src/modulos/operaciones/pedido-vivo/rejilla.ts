@@ -34,6 +34,22 @@ export function aplicarCelda(g: Rejilla, c: CeldaGuardada): Rejilla {
   };
 }
 
+/** CHAROLAS · PIEZAS de un pan (04-dic): 80 de 12 → [6, 8]; 60 de 12 → [5, 0]. Sin charola (1, vacío o 0: pasteles,
+ *  gelatinas, pan por pieza) → [null, todas]. MISMA regla que `pedido_api._charolas_y_piezas` (PDF de Telegram). */
+export function charolasYPiezas(piezas: number, porCharola?: number | null): [number | null, number] {
+  const n = Math.round(piezas || 0);
+  if (!porCharola || porCharola <= 1) return [null, n];
+  const enteras = Math.floor(n / porCharola);
+  return [enteras, Math.round(n - enteras * porCharola)];
+}
+
+/** Piezas de un pan sumando TODAS las columnas (lo guardado). O(destinos). */
+export function piezasDelPan(g: Pick<Rejilla, 'piezas' | 'destinos'>, item: string): number {
+  let s = 0;
+  for (const d of g.destinos) s += g.piezas[d]?.[item] || 0;
+  return s;
+}
+
 export const OLVIDO_MS = 25_000;      // quien no late en 25 s (latido c/10 s) ya se fue
 
 /** Los que siguen aquí, y quién está en cada celda (llave `destino|item`). O(p). */

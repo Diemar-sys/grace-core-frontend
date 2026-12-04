@@ -11,7 +11,7 @@ import { fechaCorta } from '../../../compartido/utils/hora';
 import { pesos } from '../../../compartido/utils/formato';
 import { pedidoVivoService, urlHojas, type CeldaGuardada, type PanPedido, type Presencia, type Rejilla } from './frappePedidoVivo';
 import useAvisoSinGuardar from '../hoja/useAvisoSinGuardar';
-import { agruparPorSeccion, altoDelMarco, aplicarCelda, diaDelPedido, hayQueAvisarAlSalir, pasoDeTecla, colorDe, nombreCorto, piezasDeTexto, vigentes } from './rejilla';
+import { agruparPorSeccion, altoDelMarco, aplicarCelda, charolasYPiezas, diaDelPedido, hayQueAvisarAlSalir, pasoDeTecla, colorDe, nombreCorto, piezasDeTexto, piezasDelPan, vigentes } from './rejilla';
 import { escucharRealtime } from './realtime';
 import '../../../compartido/styles/global.css';
 import './PedidoVivo.css';
@@ -70,6 +70,10 @@ const Fila = memo(function Fila({ pan, fila, destinos, editables, cerrado, preci
           </td>
         );
       })}
+      {(() => {
+        const [charolas, sueltas] = charolasYPiezas(piezasDelPan({ piezas, destinos }, pan.item_code), pan.por_charola);
+        return <><td className="pv-cp">{charolas || ''}</td><td className="pv-cp">{sueltas || ''}</td></>;
+      })()}
     </tr>
   );
 }, (a, b) => {
@@ -352,19 +356,21 @@ export default function PedidoVivo() {
                 <tr className="pv-grupos">
                   <th className="pv-fija" colSpan={2} /><th />
                   {Object.entries(rejilla.grupos).map(([g, ds]) => <th key={g} colSpan={ds.length}>{g}</th>)}
+                  <th colSpan={2}>CHAROLAS Y PIEZAS</th>
                 </tr>
                 <tr className="pv-destinos">
                   <th className="pv-fija pv-clave">Clave</th>
                   <th className="pv-fija pv-producto">Producto</th>
                   <th className="pv-precio">{editables.size > 1 ? `$ ${dp}` : 'Precio'}</th>
                   {rejilla.destinos.map(d => (
-                    <th key={d} data-col={d} className={editables.has(d) ? 'pv-mia' : ''}>{d}</th>
+                    <th key={d} data-col={d} className={editables.has(d) ? 'pv-mia' : ''}>{rejilla.etiquetas?.[d] ?? d}</th>
                   ))}
+                  <th className="pv-cp">Charolas</th><th className="pv-cp">Piezas</th>
                 </tr>
               </thead>
               {secciones.map(s => (
                 <tbody key={s.nombre}>
-                  <tr className="pv-seccion"><td colSpan={rejilla.destinos.length + 3}>{s.nombre}</td></tr>
+                  <tr className="pv-seccion"><td colSpan={rejilla.destinos.length + 5}>{s.nombre}</td></tr>
                   {s.panes.map(p => (
                     <Fila key={p.item_code} pan={p} fila={filaDe.get(p.item_code) ?? 0} destinos={rejilla.destinos}
                       editables={editables} cerrado={rejilla.cerrado} precio={rejilla.precios[dp]?.[p.item_code] ?? 0}
@@ -376,6 +382,7 @@ export default function PedidoVivo() {
                 <tr className="pv-totales">
                   <td className="pv-fija" colSpan={3}>Total $</td>
                   {rejilla.destinos.map(d => <td key={d} data-col={d}>{rejilla.totales[d] ? pesos(rejilla.totales[d]) : ''}</td>)}
+                  <td colSpan={2} />
                 </tr>
               </tfoot>
             </table>

@@ -4,13 +4,17 @@ import FrappeBase from '../../../compartido/services/FrappeBase';
 
 const RUTA = '/api/method/gestion_panaderia.api.pedido_vivo';
 
-export interface PanPedido { item_code: string; producto: string; seccion: string | null; orden: number | null }
+export interface PanPedido {
+  item_code: string; producto: string; seccion: string | null; orden: number | null;
+  por_charola?: number;                                                 // CHAROLAS · PIEZAS (04-dic)
+}
 export interface Rejilla {
   fecha: string; pedido: string | null; cerrado: boolean; editables: string[];
   sitio: string; yo: string;
   enviado: boolean; cerrado_por: string | null; puede_enviar: boolean;   // «Guardar y enviar» (fase 3)
   reabierto: boolean; puede_reabrir: boolean;                           // corregir lo mandado, hasta las 7:00 (01-dic)
   grupos: Record<string, string[]>; destinos: string[]; panes: PanPedido[];
+  etiquetas?: Record<string, string>;                                   // MILA se enseña «MILAGRO» (04-dic)
   piezas: Record<string, Record<string, number>>;
   precios: Record<string, Record<string, number>>;
   totales: Record<string, number>;

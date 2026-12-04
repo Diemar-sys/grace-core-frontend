@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { agruparPorSeccion, altoDelMarco, ALTO_MINIMO, diaDelPedido, hayQueAvisarAlSalir, aplicarCelda, colorDe, COLORES, nombreCorto, piezasDeTexto, vigentes } from './rejilla';
+import { agruparPorSeccion, altoDelMarco, ALTO_MINIMO, diaDelPedido, hayQueAvisarAlSalir, aplicarCelda, charolasYPiezas, colorDe, COLORES, nombreCorto, piezasDeTexto, piezasDelPan, vigentes } from './rejilla';
 import type { Rejilla } from './frappePedidoVivo';
 
 const pan = (item_code: string, seccion: string | null) => ({ item_code, producto: item_code, seccion, orden: null });
@@ -90,4 +90,23 @@ describe('altoDelMarco', () => {
   it('si los filtros crecen, el marco se encoge lo mismo', () => expect(altoDelMarco(1080, 470)).toBe(594));
   it('ventana muy chica: no baja del mínimo', () => expect(altoDelMarco(500, 420)).toBe(ALTO_MINIMO));
   it('fracciones de px: hacia abajo (nunca se pasa del borde)', () => expect(altoDelMarco(1080, 420.6)).toBe(643));
+});
+
+describe('charolasYPiezas (04-dic, misma regla que el PDF de Telegram)', () => {
+  it('charolas completas y lo que sobra', () => {
+    expect(charolasYPiezas(60, 12)).toEqual([5, 0]);
+    expect(charolasYPiezas(80, 12)).toEqual([6, 8]);
+    expect(charolasYPiezas(84, 24)).toEqual([3, 12]);
+    expect(charolasYPiezas(12, 24)).toEqual([0, 12]);
+  });
+  it('1, vacío o 0 por charola = pieza suelta (80 gansitos NO son 80 charolas)', () => {
+    expect(charolasYPiezas(80, 1)).toEqual([null, 80]);
+    expect(charolasYPiezas(80, 0)).toEqual([null, 80]);
+    expect(charolasYPiezas(80, undefined)).toEqual([null, 80]);
+  });
+  it('piezasDelPan suma todas las columnas, también OTROS', () => {
+    const g = { destinos: ['P.BOSQUE', 'DELI', 'OTROS'], piezas: { 'P.BOSQUE': { '1001': 24 }, DELI: { '1001': 12 }, OTROS: { '1001': 44 } } };
+    expect(piezasDelPan(g, '1001')).toBe(80);
+    expect(piezasDelPan(g, '9999')).toBe(0);
+  });
 });

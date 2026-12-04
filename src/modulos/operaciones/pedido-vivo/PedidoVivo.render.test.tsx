@@ -247,3 +247,19 @@ describe('PedidoVivo — Imprimir hojas (01-dic)', () => {
     expect(screen.queryByText('Imprimir hojas')).toBeNull();
   });
 });
+
+describe('PedidoVivo — CHAROLAS · PIEZAS y etiquetas (04-dic)', () => {
+  it('suma todas las columnas (OTROS incluido) y parte en charolas + sueltas; MILA se ve «MILAGRO»', async () => {
+    s.abrir.mockResolvedValue(rejilla({
+      grupos: { X: ['DELI', 'MILA', 'OTROS'] }, destinos: ['DELI', 'MILA', 'OTROS'], etiquetas: { MILA: 'MILAGRO' },
+      panes: [{ item_code: '1001', producto: 'MANTECADA', seccion: 'MANTECA', orden: 1, por_charola: 12 }],
+      piezas: { DELI: { '1001': 24 }, MILA: { '1001': 12 }, OTROS: { '1001': 44 } },
+    }));
+    render(<PedidoVivo />);
+    await screen.findByText('MILAGRO');
+    const fila = screen.getByText('MANTECADA').closest('tr')!;
+    const [charolas, piezas] = [...fila.querySelectorAll('td.pv-cp')].map(td => td.textContent);
+    expect([charolas, piezas]).toEqual(['6', '8']);              // 80 de 12
+    expect(screen.queryByText('MILA')).toBeNull();
+  });
+});

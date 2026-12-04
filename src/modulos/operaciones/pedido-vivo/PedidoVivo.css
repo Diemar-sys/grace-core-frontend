@@ -161,6 +161,8 @@ thead .pv-clave { color: var(--tv-cream); }
    tabla. 7.2rem = «$ SANTUARIO» en mono mayúsculas + aire; en tablet, abajo, 6.4rem */
 .pv-tabla .pv-precio { width: 7.2rem; min-width: 7.2rem; max-width: 7.2rem; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; }
 .pv-precio { padding: 0 .6rem !important; text-align: right !important; font-family: var(--tv-mono); color: var(--tv-ink-soft); font-variant-numeric: tabular-nums; }
+/* CHAROLAS · PIEZAS (04-dic): lo que hornea el panadero, suma de todas las columnas. Solo lectura. */
+.pv-cp { text-align: right !important; padding: 0 .6rem !important; font-family: var(--tv-mono); font-weight: 700; font-variant-numeric: tabular-nums; background: var(--tv-cream); }
 
 /* tablet (Chrome, ~800–1180 px): lo fijo más angosto para que quepan más destinos sin desplazar */
 @media (max-width: 1180px) {
