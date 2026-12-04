@@ -15,6 +15,9 @@ export default defineConfig({
     globals: true,
     setupFiles: './src/test/setup.js',
     include: ['src/**/*.{test,spec}.{js,jsx,ts,tsx}'],
+    // ponytail: 5 s (default) truena con la suite completa cargada (MiCuenta 1.4 s solo, >5 s en el preflight,
+    // 04-dic). Un test colgado sigue tronando, solo a los 15 s. Si un test sano pasa de 15, adelgazar ese test.
+    testTimeout: 15000,
   },
   build: {
     // assets de React a /static → evita colisión con /assets de ERPNext (proxy)
