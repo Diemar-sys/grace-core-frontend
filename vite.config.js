@@ -45,8 +45,9 @@ export default defineConfig({
         secure: false,
         cookieDomainRewrite: '',
       },
-      // Realtime (pedido en vivo): socket.io de Frappe. El nginx de Frappe reescribe Origin y
-      // pone X-Frappe-Site-Name, igual que en prod (nginx.conf del SPA → :8080 → websocket).
+      // Realtime (pedido en vivo): socket.io de Frappe. El nginx de Frappe arma Origin con el Host
+      // recibido; changeOrigin manda «bakedata.local:8080» → Origin con puerto. En prod lo mismo lo
+      // hace el location /socket.io/ de nginx.conf (sin puerto: ECONNREFUSED :80, 04-dic).
       '^/socket.io': {
         target: 'http://bakedata.local:8080',
         changeOrigin: true,
