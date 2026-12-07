@@ -5,7 +5,6 @@ import { esCodigoDeBarras } from '../../../compartido/services/frappePurchase';
 import { fmtUom } from '../../../compartido/utils/uom';
 import CantidadDual from '../../../compartido/components/CantidadDual';
 import { stockService } from '../../../compartido/services/frappeStock';
-import { inventory } from '../../../compartido/services/frappeInventory';
 import { BODEGA_CENTRAL } from '../../../compartido/config/constants';
 import ModalError from '../../../compartido/components/modals/ModalError';
 import BuscadorCliente from './BuscadorCliente';
@@ -17,7 +16,7 @@ import { partirImpuesto } from '../../../compartido/components/compras/compraUti
 import '../../../compartido/styles/NuevaCompra.css';
 import { numero } from '../../../compartido/utils/formato';
 import { hoyISO } from '../../../compartido/utils/hora';
-import { precioB2B, visibleEnB2B, precioConImpuesto, descuentoCliente } from './ventaB2B';
+import { precioB2B, visibleEnB2B, precioConImpuesto, descuentoCliente, aPrecioDeTienda } from './ventaB2B';
 
 const FILA_VACIA = () => ({
   _id: Math.random(),
@@ -562,7 +561,7 @@ function FilaProducto({ fila, rowIdx, reservadoOtras = 0, onChange, onImpuesto, 
     //  • Materia prima → al COSTO (precio_por_kg). Modelo confirmado 2026-05-20.
     // Tras la migración UOM, precio_de_venta y precio_por_kg ya son POR UNIDAD BASE
     // (no por presentación) → no se divide entre cantPres.
-    const ratePorUnidad = precioB2B(item, inventory.esProductoParaVenta(item.item_group), cliente);
+    const ratePorUnidad = precioB2B(item, aPrecioDeTienda(item, cliente), cliente);
     // El buscador ya excluye el pan (visibleEnB2B): todo lo que llega aquí
     // (abarrote, materia prima) sale de Bodega Central.
     const almacen = BODEGA_CENTRAL;
