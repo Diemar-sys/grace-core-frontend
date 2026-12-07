@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { precioB2B, precioConImpuesto, visibleEnB2B, descuentoCliente, aPrecioDeTienda } from './ventaB2B';
+import { precioB2B, precioConImpuesto, visibleEnB2B, descuentoCliente } from './ventaB2B';
+import { inventory } from '../../../compartido/services/frappeInventory';
 import { calcularTotalesVenta } from '../../../compartido/services/frappeSales';
 import { IMPUESTOS_MAP } from '../../../compartido/config/impuestos';
 
@@ -125,24 +126,19 @@ describe('descuentoCliente — P.REAL 20%', () => {
   });
 });
 
-// 07-dic: las VELAS (grupo VELAS) a ALEJANDRO TORRES a precio de tienda ($20 con IVA); a otros, al costo.
-// Formas de mentir: Alejandro al costo ($9.80, el bug del 04-dic), otro cliente a tienda, otro grupo de Alejandro a tienda.
-describe('aPrecioDeTienda — velas a Alejandro (Diemar 07-dic)', () => {
+// 07-dic: las velas son abarrote con su propia categoría (grupo VELAS): precio de tienda ($20 con IVA) a TODOS.
+// Formas de mentir: la vela al costo ($9.80, el bug del 04-dic) o la materia prima a precio de tienda.
+describe('velas = reventa con su propia categoría (Diemar 07-dic)', () => {
   const VELA = { item_code: '7500000000152', item_group: 'VELAS', custom_precio_de_venta: '20', custom_precio_de_compra: '9.8',
     custom_precio_por_kg: '9.8', custom_impuesto: 'iva16' };
-  const HARINA = { item_code: 'H1', item_group: 'HARINAS', custom_precio_de_venta: '500', custom_precio_por_kg: '312.5', custom_impuesto: 'tasa0' };
-  const LECHE = { item_code: 'L1', item_group: 'ABARROTES', custom_precio_de_venta: '35', custom_impuesto: 'tasa0' };
-
-  it('🔴 a Alejandro la vela sale a $20 con IVA (base 17.241379)', () => {
-    expect(aPrecioDeTienda(VELA, 'ALEJANDRO TORRES')).toBe(true);
-    expect(precioB2B(VELA, aPrecioDeTienda(VELA, 'ALEJANDRO TORRES'), 'ALEJANDRO TORRES')).toBeCloseTo(17.241379, 6);
+  it('🔴 VELAS y ABARROTES son reventa; HARINAS no', () => {
+    expect(inventory.esProductoParaVenta('VELAS')).toBe(true);
+    expect(inventory.esProductoParaVenta('ABARROTES')).toBe(true);
+    expect(inventory.esProductoParaVenta('HARINAS')).toBe(false);
   });
-  it('🔴 a otro cliente la vela sigue al costo', () => {
-    expect(aPrecioDeTienda(VELA, 'ZAKIA')).toBe(false);
-    expect(precioB2B(VELA, aPrecioDeTienda(VELA, 'ZAKIA'), 'ZAKIA')).toBe(9.8);
-  });
-  it('🔴 a Alejandro lo que no es vela ni abarrote sigue al costo; el abarrote, a tienda para todos', () => {
-    expect(aPrecioDeTienda(HARINA, 'ALEJANDRO TORRES')).toBe(false);
-    expect(aPrecioDeTienda(LECHE, 'ZAKIA')).toBe(true);
+  it('🔴 la vela sale a $20 con IVA (base 17.241379) a cualquier cliente', () => {
+    for (const cliente of ['ALEJANDRO TORRES', 'ZAKIA', 'DELI']) {
+      expect(precioB2B(VELA, inventory.esProductoParaVenta(VELA.item_group), cliente)).toBeCloseTo(17.241379, 6);
+    }
   });
 });

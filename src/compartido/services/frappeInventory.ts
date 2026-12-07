@@ -14,7 +14,9 @@ import { getTasa, buildTaxes } from '../config/impuestos';
 const FRAPPE_METHOD = (fn: string) =>
   `/api/method/gestion_panaderia.api.inventory_api.${fn}`;
 
-const GRUPOS_PARA_VENTA = ["ABARROTES"];
+// 07-dic (Diemar): «las velas son abarrote pero con su propia categoría». Reventa = precio de venta Y de compra;
+// misma lista que el backend (sales_invoice.GRUPOS_DE_TIENDA), que es quien manda.
+const GRUPOS_PARA_VENTA = ["ABARROTES", "VELAS"];
 
 interface InventoryFiltros {
   warehouse?: string;

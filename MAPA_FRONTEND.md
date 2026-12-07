@@ -309,7 +309,7 @@ Tests: `CargaDrive.render.test.tsx`, `charolas.test.ts`, `gruposDestino.test.ts`
 | `ModalReciboPDF.jsx` | Recibo PDF de la venta B2B. |
 | `NuevaVentaB2B.jsx` | Alta de venta B2B; precio en `modulos/operaciones/venta-b2b/ventaB2B.ts` (excepción DELI nata a precio de compra). Escáner: Enter con código de barras busca exacto; pan no entra a B2B. |
 | `VentaB2B.jsx` | Venta mayoreo de abarrote/MP + CxC con «Cobrar». 🔴 El pan ya no se vende aquí (va por la Hoja). |
-| `ventaB2B.ts` | Venta B2B: precio por tipo (materia prima al costo sin impuesto; `aPrecioDeTienda`: abarrote, o VELAS a ALEJANDRO TORRES, misma tabla que `sales_invoice.A_PRECIO_DE_TIENDA`), qué items se ven (el pan ya no: va por la Hoja), precio con impuesto. `descuentoCliente`: P.REAL 20% del total con impuesto desde el 01-nov, solo se ENSEÑA (lo aplica `sales_invoice.py`; misma tabla en los dos). |
+| `ventaB2B.ts` | Venta B2B: precio por tipo (materia prima al costo sin impuesto; reventa = `frappeInventory.GRUPOS_PARA_VENTA` ABARROTES y VELAS, misma lista que `sales_invoice.GRUPOS_DE_TIENDA`), qué items se ven (el pan ya no: va por la Hoja), precio con impuesto. `descuentoCliente`: P.REAL 20% del total con impuesto desde el 01-nov, solo se ENSEÑA (lo aplica `sales_invoice.py`; misma tabla en los dos). |
 
 Tests: `NuevaVentaB2B.escaner.render.test.tsx`, `NuevaVentaB2B.precio.test.ts`.
 
@@ -488,7 +488,7 @@ Tests: `useAutoUppercase.test.jsx`, `useConexion.test.jsx`, `useInsumoForm.codig
 | `FrappeBase.ts` | Fetch, CSRF si existe, parseo de error. |
 | `frappeEgresos.ts` | Egresos, CxP, `marcarPagado(…, cobro?)`, `cobrosParaEgreso`. |
 | `frappeHoja.ts` | `hoja_api` (mismo nombre en camelCase): hoja, guardar, guardarTodo, confirmarEnvio, reabrirEnvio, guardarMerma, confirmar, corregir, cerrarLlegada, reabrirLlegada, cobrosDeFactura, deshacerCobro, panesParaAgregar, agregarPan, miHoja, guardarRegreso, vistaBolillo, guardarBolillo, destinos, deudores, estadoCuenta, liquidar, rentabilidadCamionetas, guardarMermasCamioneta, cerrarMermaCamioneta, reabrirMermaCamioneta, registrarEntrega, reporteGrupo, guardarCuentaPuertaReal. |
-| `frappeInventory.ts` | Catálogo: almacenes, grupos, UOM, CRUD de Item, stock, `siguienteCodigoInterno`. 🔴 `getPresentaciones` por `inventory_api.presentaciones`, NO por `Custom Field` (solo lo lee System Manager: a Guillermo le salían BIDON/PAQUETE en «Unidad de medida»). |
+| `frappeInventory.ts` | Catálogo: almacenes, grupos, UOM, CRUD de Item, stock, `siguienteCodigoInterno`. `GRUPOS_PARA_VENTA` (ABARROTES, VELAS) = reventa: precio de venta y compra, en el catálogo y en B2B. 🔴 `getPresentaciones` por `inventory_api.presentaciones`, NO por `Custom Field` (solo lo lee System Manager: a Guillermo le salían BIDON/PAQUETE en «Unidad de medida»). |
 | `frappePedido.ts` | Importar Excel, fechas, tablero, valorización, sugerencia de envío; `estadoDrive`/`cambiarDrive`/`buscarEnDrive` (`pedido_drive`). |
 | `frappePOS.ts` | Perfil POS, productos, `crearVentaOffline` (lo llama el outbox), corte, historial, cancelar. |
 | `frappeProduccion.ts` | BOM, costeo, entrada de pan, `entradoHoy`. |
