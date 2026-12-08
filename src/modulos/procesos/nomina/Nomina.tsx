@@ -163,11 +163,12 @@ function Corrida({ empleados, flash }: { empleados: Empleado[]; flash: Flash }) 
     try {
       const det = await nominaService.getCorrida(c.name);
       const t = sumarTotales(det.renglones || []);
-      await imprimirNominaTermico(payloadTicketNomina(
+      const impreso = await imprimirNominaTermico(payloadTicketNomina(
         { folio: c.name, fecha_pago: c.fecha_pago, nomina_de: c.nomina_de,
           semana_del: det.semana_del || null, semana_al: det.semana_al || null },
         t, (det.renglones || []).length,
       ));
+      if (impreso === null) return;   // canceló en «¿Dónde imprimo?»
       flash('ok', `Ticket de ${c.name} enviado a la térmica`);
     } catch (e) { flash('error', (e as Error).message); }
   };

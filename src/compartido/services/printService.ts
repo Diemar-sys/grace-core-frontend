@@ -16,7 +16,9 @@ interface CorteData {
 type EgresoRow = Record<string, any>;
 
 export async function imprimirTicketTermico({ items, cliente, pagos, total, cambio = 0 }: TicketData) {
-  const res = await fetch(await rutaTermica('/imprimir'), {
+  const url = await rutaTermica('/imprimir');
+  if (!url) return null;   // canceló: sin ticket
+  const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ items, cliente, pagos, total, cambio }),
@@ -27,7 +29,9 @@ export async function imprimirTicketTermico({ items, cliente, pagos, total, camb
 }
 
 export async function imprimirCorteTermico({ rango_inicio, rango_fin, num_transacciones, por_forma_pago, por_departamento, total_ventas }: CorteData) {
-  const res = await fetch(await rutaTermica('/imprimir-corte'), {
+  const url = await rutaTermica('/imprimir-corte');
+  if (!url) return null;   // canceló: sin ticket
+  const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ rango_inicio, rango_fin, num_transacciones, por_forma_pago, por_departamento, total_ventas }),
@@ -51,7 +55,9 @@ export async function imprimirTraspasoTermico({ sucursalLabel, warehouseDestino,
     cantidad_por_presentacion: f.cantidad_por_presentacion,
     presentacion: f.presentacion || '',
   }));
-  const res = await fetch(await rutaTermica('/imprimir-traspaso'), {
+  const url = await rutaTermica('/imprimir-traspaso');
+  if (!url) return null;   // canceló: sin ticket
+  const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -72,7 +78,9 @@ interface TicketHojaData {
 
 /** 14-oct: ticket de lo que se lleva el destino (23-oct: cualquiera, con descuento si lleva). */
 export async function imprimirTicketHoja(data: TicketHojaData) {
-  const res = await fetch(await rutaTermica('/imprimir-camioneta'), {
+  const url = await rutaTermica('/imprimir-camioneta');
+  if (!url) return null;   // canceló: sin ticket
+  const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
@@ -98,7 +106,9 @@ export async function imprimirVentaB2BTermico({ noVenta, cliente, fecha, hora, f
     presentacion: f.presentacion || '',
   }));
   const t = totales || {};
-  const res = await fetch(await rutaTermica('/imprimir-venta-b2b'), {
+  const url = await rutaTermica('/imprimir-venta-b2b');
+  if (!url) return null;   // canceló: sin ticket
+  const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -128,7 +138,9 @@ export async function imprimirRegaloTermico({
   noEntrada, fecha, hora, almacen, itemName, qty, unidad,
   qtyBase, uomBase, precio, rateBase, total,
 }: RegaloData) {
-  const res = await fetch(await rutaTermica('/imprimir-regalo'), {
+  const url = await rutaTermica('/imprimir-regalo');
+  if (!url) return null;   // canceló: sin ticket
+  const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -152,8 +164,10 @@ export async function imprimirRegaloTermico({
  * avisa y no se propaga — lo mismo que hace el ticket de regalo de proveedor.
  */
 export async function imprimirNominaTermico(corrida: Record<string, any>) {
+  const url = await rutaTermica('/imprimir-nomina');
+  if (!url) return null;   // canceló: sin ticket y sin respaldo del navegador
   try {
-    const res = await fetch(await rutaTermica('/imprimir-nomina'), {
+    const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(corrida),
@@ -228,8 +242,10 @@ export async function imprimirEgresoTicket(egreso: EgresoRow) {
     gasolina,
   };
 
+  const url = await rutaTermica('/imprimir-egreso');
+  if (!url) return null;   // canceló: sin ticket y sin respaldo del navegador
   try {
-    const res = await fetch(await rutaTermica('/imprimir-egreso'), {
+    const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),

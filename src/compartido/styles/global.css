@@ -1150,3 +1150,14 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
   box-shadow: var(--shadow-btn);
 }
 .dialogo-impresora-botones button:hover { background: var(--color-brand-mid); }
+.dialogo-impresora-cancelar {
+  margin-top: var(--space-4);
+  padding: var(--space-2) var(--space-5);
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: 500 15px var(--font-body);
+  cursor: pointer;
+}
+.dialogo-impresora-cancelar:hover { background: rgba(44, 42, 39, 0.06); }

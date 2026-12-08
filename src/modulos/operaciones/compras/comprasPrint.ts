@@ -116,8 +116,10 @@ export async function imprimirCompraTicket(datos: any) {
     total: datos.totales?.total || 0,
     es_borrador: !!datos.esBorrador,
   };
+  const url = await rutaTermica('/imprimir-compra');
+  if (!url) return null;   // canceló: sin ticket y sin respaldo del navegador
   try {
-    const res = await fetch(await rutaTermica('/imprimir-compra'), {
+    const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -259,8 +261,10 @@ export function imprimirCompraPDF(datos: any) {
 export async function imprimirTicketConsolidado(proveedor: string, factura: string, notas: any[], facturadoA = '') {
   const hoy = new Date().toLocaleDateString('es-MX');
   // Térmica WL88S primero (print-server); fallback a navegador si no responde.
+  const url = await rutaTermica('/imprimir-ticket-consolidado');
+  if (!url) return null;   // canceló: sin ticket y sin respaldo del navegador
   try {
-    const res = await fetch(await rutaTermica('/imprimir-ticket-consolidado'), {
+    const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ proveedor, factura, fecha: hoy, notas, facturado_a: facturadoA }),

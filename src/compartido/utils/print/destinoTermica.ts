@@ -1,13 +1,13 @@
 // 07-dic (Diemar): hay dos térmicas SICAR iguales, la de ARRIBA (USB de la torre) y la de ABAJO (USB de una PC
 // Windows en la LAN, por LPD). Se pregunta en CADA ticket dónde sale; el print-server decide con ?destino=abajo.
-// Sin respuesta no hay ticket a medias: el diálogo no se cierra con Esc, hay que escoger.
+// Esc o «Cancelar» = no sale ticket (08-dic: obligar a escoger ciclaba la pantalla).
 export type DestinoTermica = 'arriba' | 'abajo';
 
 export function urlTermica(ruta: string, destino: DestinoTermica) {
   return destino === 'abajo' ? `/print${ruta}?destino=abajo` : `/print${ruta}`;
 }
 
-function preguntarDestino(): Promise<DestinoTermica> {
+function preguntarDestino(): Promise<DestinoTermica | null> {
   // ponytail: <dialog> nativo armado a mano, sin React: lo llaman servicios (fetch), no componentes.
   const dlg = document.createElement('dialog');
   dlg.className = 'dialogo-impresora';
@@ -15,24 +15,24 @@ function preguntarDestino(): Promise<DestinoTermica> {
     <div class="dialogo-impresora-botones">
       <button type="button" value="arriba">Arriba</button>
       <button type="button" value="abajo">Abajo</button>
-    </div>`;
+    </div>
+    <button type="button" value="" class="dialogo-impresora-cancelar">Cancelar</button>`;
   document.body.appendChild(dlg);
   return new Promise(resolve => {
-    let escogido = false;
-    dlg.addEventListener('cancel', e => e.preventDefault());
-    // 🔴 El navegador solo deja frenar el PRIMER Esc: el segundo cierra el <dialog> a la fuerza y la promesa se
-    // quedaba colgada (pantalla trabada). Cerrado sin escoger = se vuelve a abrir.
-    dlg.addEventListener('close', () => { if (!escogido) dlg.showModal(); });
+    // 08-dic (Diemar): Esc o «Cancelar» = no hay ticket y la pantalla se suelta. Todo cierre pasa por aquí,
+    // también el que fuerza el navegador: la promesa SIEMPRE se resuelve (colgada = Guardar/Ticket trabados).
+    let escogido: DestinoTermica | null = null;
+    dlg.addEventListener('close', () => { dlg.remove(); resolve(escogido); });
     dlg.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
-      escogido = true;
+      escogido = (b.value || null) as DestinoTermica | null;
       dlg.close();
-      dlg.remove();
-      resolve(b.value as DestinoTermica);
     }));
     dlg.showModal();
   });
 }
 
+/** Ruta del print-server para el destino que escoja la persona; null = canceló (no se imprime nada). */
 export async function rutaTermica(ruta: string) {
-  return urlTermica(ruta, await preguntarDestino());
+  const destino = await preguntarDestino();
+  return destino && urlTermica(ruta, destino);
 }
