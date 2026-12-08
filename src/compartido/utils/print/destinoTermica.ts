@@ -18,8 +18,13 @@ function preguntarDestino(): Promise<DestinoTermica> {
     </div>`;
   document.body.appendChild(dlg);
   return new Promise(resolve => {
+    let escogido = false;
     dlg.addEventListener('cancel', e => e.preventDefault());
+    // 🔴 El navegador solo deja frenar el PRIMER Esc: el segundo cierra el <dialog> a la fuerza y la promesa se
+    // quedaba colgada (pantalla trabada). Cerrado sin escoger = se vuelve a abrir.
+    dlg.addEventListener('close', () => { if (!escogido) dlg.showModal(); });
     dlg.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+      escogido = true;
       dlg.close();
       dlg.remove();
       resolve(b.value as DestinoTermica);

@@ -24,4 +24,17 @@ describe('destino de la térmica (07-dic)', () => {
     await expect(promesa).resolves.toBe('/print/imprimir?destino=abajo');
     expect(document.querySelector('dialog.dialogo-impresora')).toBeNull();
   });
+
+  it('Esc dos veces: el navegador lo cierra a la fuerza → se vuelve a abrir y la pantalla no se traba', async () => {
+    // Firefox/Chrome solo dejan frenar el PRIMER Esc; el segundo cierra el <dialog> sin pasar por los botones
+    // y la promesa quedaba colgada (Guardar/Ticket/Confirmar trabados, Hoja 08-dic).
+    const promesa = rutaTermica('/imprimir-camioneta');
+    const dlg = document.querySelector('dialog.dialogo-impresora') as HTMLDialogElement;
+    dlg.close();
+    dlg.dispatchEvent(new Event('close'));
+    expect(dlg.hasAttribute('open')).toBe(true);
+    (dlg.querySelector('button[value="arriba"]') as HTMLButtonElement).click();
+    await expect(promesa).resolves.toBe('/print/imprimir-camioneta');
+    expect(document.querySelector('dialog.dialogo-impresora')).toBeNull();
+  });
 });

@@ -1,6 +1,6 @@
 # MAPA DEL FRONTEND — `bake-data-frontend`
 
-> Qué es cada archivo y dónde vive lo delicado. Actualizado 2026-12-07.
+> Qué es cada archivo y dónde vive lo delicado. Actualizado 2026-12-08.
 > Se pone al día al CERRAR EL DÍA, antes de generar el `commit_*.sh` (va en el mismo commit que el código).
 > La historia (fechas, mutantes, incidentes) vive en las bitácoras y en `git log`, no aquí.
 
@@ -551,7 +551,7 @@ Tests: `buscarPan.test.ts`, `cierreRuta.test.ts`, `entregaPueblo.test.ts`, `erro
 | `egresoDesglose.ts` | Desglose de un egreso para imprimir. |
 | `escHTML.ts` | Escapa HTML de las plantillas. |
 | `printUtils.ts` | Envío al print-server (`/print`). |
-| `destinoTermica.ts` | «¿Dónde imprimo?» Arriba (USB torre) / Abajo (PC Windows por LPD) en CADA ticket: `<dialog>` nativo, Esc no lo cierra; abajo = `?destino=abajo`. Test: `destinoTermica.test.ts`. |
+| `destinoTermica.ts` | «¿Dónde imprimo?» Arriba (USB torre) / Abajo (PC Windows por LPD) en CADA ticket: `<dialog>` nativo, Esc no lo cierra (🔴 el 2º Esc el navegador lo cierra a la fuerza: se reabre, si no la pantalla se traba); abajo = `?destino=abajo`. Test: `destinoTermica.test.ts`. |
 | `ticketTemplate.ts` | Plantilla del ticket de venta. |
 
 Tests: `egresoDesglose.test.ts`.
