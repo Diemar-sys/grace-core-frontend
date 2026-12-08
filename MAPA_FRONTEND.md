@@ -495,7 +495,7 @@ Tests: `useAutoUppercase.test.jsx`, `useConexion.test.jsx`, `useInsumoForm.codig
 | `frappePurchase.ts` | Compras: confirmar/cancelar, consolidar, revertir pagado (con contraseña), reporte fiscal (`reportes_api.reporte_compras_mensual`, lo suma la base), `getKilosComprados`, escáner (`esCodigoDeBarras`, `buscarPorCodigo`, `ligarCodigo`). |
 | `frappeSales.ts` | Venta B2B, CxC, cobros. 🔴 Factura de la Hoja: el factor de impuesto sale de `custom_impuesto` del Item (`renglonDeFactura`), no de la plantilla. |
 | `frappeStock.ts` | Movimientos: entradas, salidas, mermas, ajustes, regalos, traspasos, conteo. |
-| `printService.ts` | Cliente del print-server (`/print/...`): tickets de venta, corte, traspaso, B2B, Hoja, nómina, egreso. |
+| `printService.ts` | Cliente del print-server (`/print/...`): tickets de venta, corte, traspaso, B2B, Hoja, nómina, egreso. Cada ticket pregunta Arriba/Abajo (`rutaTermica`). |
 | `sucursalesConfig.ts` | Sucursales internas/extendidas del servidor, caché + pub/sub. 🔴 Sin destinos hardcodeados (fallback vacío). |
 
 Tests: `frappeAuth.recuperar.test.ts`, `frappeInventory.presentaciones.test.ts`, `frappePedido.test.ts`, `frappePurchase.buscar.test.js`, `frappeSales.buscar.test.js`, `frappeSales.cxc.test.js`, `frappeSales.facturaItems.test.ts`, `frappeSales.totales.test.js`, `frappeStock.envio.test.js`.
@@ -551,6 +551,7 @@ Tests: `buscarPan.test.ts`, `cierreRuta.test.ts`, `entregaPueblo.test.ts`, `erro
 | `egresoDesglose.ts` | Desglose de un egreso para imprimir. |
 | `escHTML.ts` | Escapa HTML de las plantillas. |
 | `printUtils.ts` | Envío al print-server (`/print`). |
+| `destinoTermica.ts` | «¿Dónde imprimo?» Arriba (USB torre) / Abajo (PC Windows por LPD) en CADA ticket: `<dialog>` nativo, Esc no lo cierra; abajo = `?destino=abajo`. Test: `destinoTermica.test.ts`. |
 | `ticketTemplate.ts` | Plantilla del ticket de venta. |
 
 Tests: `egresoDesglose.test.ts`.
@@ -561,7 +562,7 @@ Tests: `egresoDesglose.test.ts`.
 
 ## `print-server/`
 
-Flask aparte, corre en la TORRE (servicio de systemd) e imprime en la térmica por USB. `print_server.py` (servidor; 🔴 la versión del repo es la que corre), `test_fmt.py` (redondeo de montos), `setup.sh` / `setup_windows.bat` (instalación), `requirements.txt`, `README.md`, `DejaVuSansMono.ttf`.
+Flask aparte, corre en la TORRE (servicio de systemd) e imprime en la térmica por USB (arriba) o por LPD a la PC Windows de abajo (`?destino=abajo`, env `PRINTER_ABAJO_HOST`/`PRINTER_ABAJO_COLA`; 🔴 escpos llama `close()` dos veces: la de abajo manda una sola). `print_server.py` (servidor; 🔴 la versión del repo es la que corre), `test_fmt.py` (redondeo de montos), `test_abajo.py` (impresora de ABAJO por LPD contra un LPD falso; correr con `/opt/print-server-venv/bin/python3`), `setup.sh` / `setup_windows.bat` (instalación), `requirements.txt`, `README.md`, `DejaVuSansMono.ttf`.
 
 ## `testsprite-plans/`
 

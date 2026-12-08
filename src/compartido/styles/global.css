@@ -1123,3 +1123,30 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
 .dif--cero { color: var(--color-success); }
 .dif--mas { color: #1e40af; }
 .dif--menos { color: var(--color-danger); }
+
+/* 07-dic: ¿dónde imprimo el ticket? (destinoTermica.ts). <dialog> nativo, tarjeta Bento con dos píldoras. */
+.dialogo-impresora {
+  border: none;
+  border-radius: var(--radius-bento);
+  box-shadow: var(--shadow-lg);
+  padding: var(--space-5) var(--space-6);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  text-align: center;
+}
+.dialogo-impresora::backdrop { background: rgba(44, 42, 39, 0.35); }
+.dialogo-impresora-titulo { margin: 0 0 var(--space-4); font: 600 18px var(--font-display); }
+.dialogo-impresora-botones { display: flex; gap: var(--space-3); justify-content: center; }
+.dialogo-impresora-botones button {
+  min-width: 120px;
+  padding: var(--space-3) var(--space-5);
+  border: none;
+  border-radius: var(--radius-pill);
+  background: var(--color-brand);
+  color: #fff;
+  font: 600 16px var(--font-body);
+  cursor: pointer;
+  box-shadow: var(--shadow-btn);
+}
+.dialogo-impresora-botones button:hover { background: var(--color-brand-mid); }

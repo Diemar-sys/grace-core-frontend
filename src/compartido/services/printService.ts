@@ -1,9 +1,9 @@
 // Ruta relativa: el nginx del frontend proxya /print → print-server del host (torre).
 // Mismo origen → sin CORS, sin IP hardcodeada. En dev, vite.config proxya /print a localhost:6789.
 import { escHTML } from '../utils/print/escHTML';
+import { rutaTermica } from '../utils/print/destinoTermica';
 import { agruparPorTasa, subtotalPartidas, importePartida, ajusteDerivado } from '../utils/print/egresoDesglose';
 
-const PRINT_SERVER = '/print';
 
 // Payloads de impresión = frontera de serialización al print-server. Los shapes
 // (items, pagos, desgloses) varían por flujo → tipos laxos a propósito; el print
@@ -16,7 +16,7 @@ interface CorteData {
 type EgresoRow = Record<string, any>;
 
 export async function imprimirTicketTermico({ items, cliente, pagos, total, cambio = 0 }: TicketData) {
-  const res = await fetch(`${PRINT_SERVER}/imprimir`, {
+  const res = await fetch(await rutaTermica('/imprimir'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ items, cliente, pagos, total, cambio }),
@@ -27,7 +27,7 @@ export async function imprimirTicketTermico({ items, cliente, pagos, total, camb
 }
 
 export async function imprimirCorteTermico({ rango_inicio, rango_fin, num_transacciones, por_forma_pago, por_departamento, total_ventas }: CorteData) {
-  const res = await fetch(`${PRINT_SERVER}/imprimir-corte`, {
+  const res = await fetch(await rutaTermica('/imprimir-corte'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ rango_inicio, rango_fin, num_transacciones, por_forma_pago, por_departamento, total_ventas }),
@@ -51,7 +51,7 @@ export async function imprimirTraspasoTermico({ sucursalLabel, warehouseDestino,
     cantidad_por_presentacion: f.cantidad_por_presentacion,
     presentacion: f.presentacion || '',
   }));
-  const res = await fetch(`${PRINT_SERVER}/imprimir-traspaso`, {
+  const res = await fetch(await rutaTermica('/imprimir-traspaso'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -72,7 +72,7 @@ interface TicketHojaData {
 
 /** 14-oct: ticket de lo que se lleva el destino (23-oct: cualquiera, con descuento si lleva). */
 export async function imprimirTicketHoja(data: TicketHojaData) {
-  const res = await fetch(`${PRINT_SERVER}/imprimir-camioneta`, {
+  const res = await fetch(await rutaTermica('/imprimir-camioneta'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
@@ -98,7 +98,7 @@ export async function imprimirVentaB2BTermico({ noVenta, cliente, fecha, hora, f
     presentacion: f.presentacion || '',
   }));
   const t = totales || {};
-  const res = await fetch(`${PRINT_SERVER}/imprimir-venta-b2b`, {
+  const res = await fetch(await rutaTermica('/imprimir-venta-b2b'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -128,7 +128,7 @@ export async function imprimirRegaloTermico({
   noEntrada, fecha, hora, almacen, itemName, qty, unidad,
   qtyBase, uomBase, precio, rateBase, total,
 }: RegaloData) {
-  const res = await fetch(`${PRINT_SERVER}/imprimir-regalo`, {
+  const res = await fetch(await rutaTermica('/imprimir-regalo'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -153,7 +153,7 @@ export async function imprimirRegaloTermico({
  */
 export async function imprimirNominaTermico(corrida: Record<string, any>) {
   try {
-    const res = await fetch(`${PRINT_SERVER}/imprimir-nomina`, {
+    const res = await fetch(await rutaTermica('/imprimir-nomina'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(corrida),
@@ -229,7 +229,7 @@ export async function imprimirEgresoTicket(egreso: EgresoRow) {
   };
 
   try {
-    const res = await fetch(`${PRINT_SERVER}/imprimir-egreso`, {
+    const res = await fetch(await rutaTermica('/imprimir-egreso'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),

@@ -1,6 +1,7 @@
 import { TENANT } from '../../../compartido/config/tenant';
 import { generarHTMLTicketCompra } from '../../../compartido/utils/print/ticketTemplate';
 import { escHTML } from '../../../compartido/utils/print/escHTML';
+import { rutaTermica } from '../../../compartido/utils/print/destinoTermica';
 import { horaFrappe, horaLocal } from '../../../compartido/utils/hora';
 import { grupoSubtotal } from '../../../compartido/config/impuestos';
 import { numero } from '../../../compartido/utils/formato';
@@ -116,7 +117,7 @@ export async function imprimirCompraTicket(datos: any) {
     es_borrador: !!datos.esBorrador,
   };
   try {
-    const res = await fetch('/print/imprimir-compra', {
+    const res = await fetch(await rutaTermica('/imprimir-compra'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -259,7 +260,7 @@ export async function imprimirTicketConsolidado(proveedor: string, factura: stri
   const hoy = new Date().toLocaleDateString('es-MX');
   // Térmica WL88S primero (print-server); fallback a navegador si no responde.
   try {
-    const res = await fetch('/print/imprimir-ticket-consolidado', {
+    const res = await fetch(await rutaTermica('/imprimir-ticket-consolidado'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ proveedor, factura, fecha: hoy, notas, facturado_a: facturadoA }),

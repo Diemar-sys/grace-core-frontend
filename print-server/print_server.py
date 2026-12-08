@@ -22,7 +22,45 @@ def resolve_dev_path():
     return candidates[0] if candidates else '/dev/usb/lp0'
 
 
+# 07-dic: segunda térmica (la de ABAJO), la misma SICAR conectada por USB a una PC con Windows en la LAN. Windows la
+# comparte con su «Servicio de impresión LPD» (puerto 515) y aquí se le manda el MISMO ESC/POS que a la de arriba.
+# Config en el servicio de systemd: PRINTER_ABAJO_HOST (IP fija de esa PC) y PRINTER_ABAJO_COLA (nombre del recurso
+# compartido). El front escoge con ?destino=abajo; sin destino, o cualquier otro, imprime arriba como siempre.
+def lpd_enviar(host, cola, datos, puerto=515, timeout=10):
+    """Manda un trabajo RAW por LPD (RFC 1179). `l` en el control = «no interpretar»: Windows lo pasa tal cual."""
+    import socket
+    with socket.create_connection((host, puerto), timeout=timeout) as s:
+        def paso(b):
+            s.sendall(b)
+            if s.recv(1) != b'\0':
+                raise IOError(f'LPD {host}: la cola «{cola}» rechazó el trabajo (¿nombre del recurso compartido?)')
+        control = b'Hgrace\nPgrace\nldfA001grace\n'
+        paso(b'\x02' + cola.encode() + b'\n')
+        paso(b'\x02%d cfA001grace\n' % len(control))
+        paso(control + b'\0')
+        paso(b'\x03%d dfA001grace\n' % len(datos))
+        paso(datos + b'\0')
+
+
 def get_printer():
+    if request and request.args.get('destino') == 'abajo':
+        from escpos.printer import Dummy
+        host = os.environ.get('PRINTER_ABAJO_HOST')
+        if not host:
+            raise IOError('la impresora de ABAJO no está configurada (PRINTER_ABAJO_HOST)')
+        cola = os.environ.get('PRINTER_ABAJO_COLA', 'SICAR')
+
+        class Abajo(Dummy):
+            # Los endpoints cierran al final y ahí se manda todo junto. 🔴 escpos vuelve a llamar close() en __del__:
+            # sin la marca, cada ticket de abajo salía DOS veces (lo cazó test_abajo.py).
+            enviado = False
+
+            def close(self):
+                if self.enviado:
+                    return
+                self.enviado = True
+                lpd_enviar(host, cola, self.output)
+        return Abajo(profile="default")
     if sys.platform == 'win32':
         from escpos.printer import Win32Raw
         # Nombre de la impresora instalada en el Panel de Control de Windows
