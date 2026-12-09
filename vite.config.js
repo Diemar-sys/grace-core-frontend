@@ -58,7 +58,7 @@ export default defineConfig({
       },
       // Impresión en dev → print-server local. Quita el prefijo /print.
       '^/print': {
-        target: 'http://localhost:6789',
+        target: 'http://172.17.0.1:6789',   // el print-server solo escucha en docker0 (print_server.py, app.run)
         changeOrigin: true,
         rewrite: (p) => p.replace(/^\/print/, ''),
       },
