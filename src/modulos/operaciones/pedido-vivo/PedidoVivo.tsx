@@ -11,13 +11,13 @@ import { fechaCorta } from '../../../compartido/utils/hora';
 import { pesos } from '../../../compartido/utils/formato';
 import { pedidoVivoService, urlHojas, type CeldaGuardada, type PanPedido, type Presencia, type Rejilla } from './frappePedidoVivo';
 import useAvisoSinGuardar from '../hoja/useAvisoSinGuardar';
-import { agruparPorSeccion, altoDelMarco, aplicarCelda, charolasYPiezas, diaDelPedido, hayQueAvisarAlSalir, pasoDeTecla, colorDe, nombreCorto, piezasDeTexto, piezasDelPan, vigentes } from './rejilla';
+import { agruparPorSeccion, altoDelMarco, aplicarCelda, charolasYPiezas, diaDelPedido, HORA_CIERRE, HORA_REABIERTO, hayQueAvisarAlSalir, pasoDeTecla, colorDe, nombreCorto, piezasDeTexto, piezasDelPan, vigentes } from './rejilla';
 import { escucharRealtime } from './realtime';
 import '../../../compartido/styles/global.css';
 import './PedidoVivo.css';
 
 const llave = (destino: string, item: string) => `${destino}|${item}`;
-const AVISO_REABIERTO = 'El pedido está REABIERTO y no se ha mandado. Si sales, a las 7:00 se manda solo con lo que tenga.'
+const AVISO_REABIERTO = `El pedido está REABIERTO y no se ha mandado. Si sales, a las ${HORA_REABIERTO} se manda solo con lo que tenga.`
   + '\n\n¿Salir de todos modos?';
 const idCelda = (col: number, fila: number) => `pv-${col}-${fila}`;
 const LATIDO_MS = 10_000;
@@ -284,7 +284,7 @@ export default function PedidoVivo() {
               <span className="pv-etq">Estado</span>
               <div className="pv-fila">
                 <span className={'pv-pildora' + (rejilla.reabierto && !rejilla.cerrado ? ' reabierto' : rejilla.cerrado ? ' cerrado' : '')}>
-                  {rejilla.enviado ? `Mandado · ${rejilla.cerrado_por}` : rejilla.cerrado ? (rejilla.reabierto ? 'Cerrado' : 'Cerrado (6:45)')
+                  {rejilla.enviado ? `Mandado · ${rejilla.cerrado_por}` : rejilla.cerrado ? (rejilla.reabierto ? 'Cerrado' : `Cerrado (${HORA_CIERRE})`)
                     : rejilla.reabierto ? 'Reabierto · falta Guardar y enviar'
                     : rejilla.pedido ? 'Abierto' : 'Sin capturar'}
                 </span>
@@ -332,8 +332,8 @@ export default function PedidoVivo() {
         {reabrir.item && rejilla && (
           <ConfirmModal
             title={`Reabrir el pedido del ${fechaCorta(rejilla.fecha)}`}
-            description={<>Se puede corregir hasta las 7:00. Al terminar hay que darle <strong>Guardar y enviar</strong>: el PDF sale otra vez, marcado CORREGIDO.</>}
-            subdescription="Si a las 7:00 nadie lo mandó, se manda solo con lo que tenga."
+            description={<>Se puede corregir hasta las {HORA_REABIERTO}. Al terminar hay que darle <strong>Guardar y enviar</strong>: el PDF sale otra vez, marcado CORREGIDO.</>}
+            subdescription={`Si a las ${HORA_REABIERTO} nadie lo mandó, se manda solo con lo que tenga.`}
             confirmLabel="Reabrir"
             loadingLabel="Reabriendo…"
             confirmStyle={{ background: 'var(--tv-warn)' }}

@@ -1,6 +1,6 @@
 # MAPA DEL FRONTEND — `bake-data-frontend`
 
-> Qué es cada archivo y dónde vive lo delicado. Actualizado 2026-12-08.
+> Qué es cada archivo y dónde vive lo delicado. Actualizado 2026-12-09.
 > Se pone al día al CERRAR EL DÍA, antes de generar el `commit_*.sh` (va en el mismo commit que el código).
 > La historia (fechas, mutantes, incidentes) vive en las bitácoras y en `git log`, no aquí.
 
@@ -249,11 +249,11 @@ Tests: `ConteoFisico.test.js`, `Inventario.test.jsx`, `stockMP.test.js`.
 
 | Archivo | Qué es |
 |---|---|
-| `PedidoVivo.tsx` | `/pedido-vivo` — pedido en vivo (adiós Drive): la pestaña PRODUCCIÓN con una columna por destino (las que mande el servidor: SUCURSALES | CLIENTES, PUEBLOS Y CAMIONETAS, con OTROS) + CHAROLAS · PIEZAS al final, secciones, total $ por destino. Cada celda se guarda al salir; flechas y Enter como Excel (al llegar selecciona). En vivo: celdas y presencia de los demás por socket. Fecha por defecto `diaDelPedido` (antes de 6:45 = hoy). «Guardar y enviar», «Reabrir» (hasta 7:00; reabierto sin mandar, salir pregunta) e «Imprimir hojas» (PDF del servidor). 🔴 Qué columna se edita, `$`, totales, cierre 6:45/7:00 y quién manda/reabre vienen del servidor (`pedido_vivo.py`); Luis y Diemar todo, DELI y P.REAL la suya. Una tecla repinta UNA fila (`React.memo` por fila). |
+| `PedidoVivo.tsx` | `/pedido-vivo` — pedido en vivo (adiós Drive): la pestaña PRODUCCIÓN con una columna por destino (las que mande el servidor: SUCURSALES | CLIENTES, PUEBLOS Y CAMIONETAS, con OTROS) + CHAROLAS · PIEZAS al final, secciones, total $ por destino. Cada celda se guarda al salir; flechas y Enter como Excel (al llegar selecciona). En vivo: celdas y presencia de los demás por socket. Fecha por defecto `diaDelPedido` (antes del cierre = hoy). «Guardar y enviar», «Reabrir» (hasta `HORA_REABIERTO`; reabierto sin mandar, salir pregunta) e «Imprimir hojas» (PDF del servidor). 🔴 Qué columna se edita, `$`, totales, cierre (9:00/9:15 desde el 09-dic, prueba en vivo) y quién manda/reabre vienen del servidor (`pedido_vivo.py`); Luis y Diemar todo, DELI y P.REAL la suya. Una tecla repinta UNA fila (`React.memo` por fila). |
 | `PedidoVivo.css` | Estilos: tarjeta bento, encabezados y CLAVE/PRODUCTO fijos, columna propia resaltada, píldoras de estado (reabierto en ámbar). |
 | `frappePedidoVivo.ts` | Servicio: `abrir(fecha)`, `guardarCelda`, `guardarYEnviar`, `reabrir`, `estoy` (latido); `urlHojas` (PDF para imprimir). |
 | `realtime.ts` | Socket de Frappe a mano (cuarto `user:`): eventos y reconexión. |
-| `rejilla.ts` | PURO: `agruparPorSeccion` (O(n)), `charolasYPiezas` (🔴 misma regla que `pedido_api._charolas_y_piezas`), `piezasDelPan`, `piezasDeTexto` (enteros 0–9999, igual que el servidor), `aplicarCelda`, presencia (`vigentes`, colores), `diaDelPedido`, `hayQueAvisarAlSalir`, `pasoDeTecla`, `altoDelMarco` (el «Total $» siempre a la vista). |
+| `rejilla.ts` | PURO: `agruparPorSeccion` (O(n)), `charolasYPiezas` (🔴 misma regla que `pedido_api._charolas_y_piezas`), `piezasDelPan`, `piezasDeTexto` (enteros 0–9999, igual que el servidor), `aplicarCelda`, presencia (`vigentes`, colores), `diaDelPedido` + `CIERRE_MIN`/`HORA_CIERRE`/`HORA_REABIERTO` (🔴 espejo de `pedido_vivo.CIERRE`/`LIMITE_REABIERTO`), `hayQueAvisarAlSalir`, `pasoDeTecla`, `altoDelMarco` (el «Total $» siempre a la vista). |
 
 Tests: `rejilla.test.ts`, `realtime.test.ts`, `PedidoVivo.render.test.tsx` (enviar, reabrir, aviso al salir, flechas, imprimir), `PedidoVivo.velocidad.test.tsx` (una fila por tecla).
 

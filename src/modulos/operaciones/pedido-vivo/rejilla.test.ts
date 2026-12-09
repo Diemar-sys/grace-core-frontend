@@ -70,9 +70,10 @@ describe('diaDelPedido', () => {
   const a = (iso: string) => diaDelPedido(new Date(iso));
   it('de noche antes de medianoche: el de mañana', () => expect(a('2026-11-30T23:30:00')).toBe('2026-12-01'));
   it('pasada la medianoche (Luis terminó 00:11): el de HOY, no pasado mañana', () => expect(a('2026-12-01T00:11:00')).toBe('2026-12-01'));
-  it('6:44 todavía es el de hoy', () => expect(a('2026-12-01T06:44:00')).toBe('2026-12-01'));
-  it('6:45 ya cerró: el de mañana', () => expect(a('2026-12-01T06:45:00')).toBe('2026-12-02'));
-  it('fin de mes', () => expect(a('2026-11-30T07:00:00')).toBe('2026-12-01'));
+  it('6:45 (el cierre viejo) ya NO cierra: sigue el de hoy (09-dic: cierre 9:00)', () => expect(a('2026-12-01T06:45:00')).toBe('2026-12-01'));
+  it('8:59 todavía es el de hoy', () => expect(a('2026-12-01T08:59:00')).toBe('2026-12-01'));
+  it('9:00 ya cerró: el de mañana', () => expect(a('2026-12-01T09:00:00')).toBe('2026-12-02'));
+  it('fin de mes', () => expect(a('2026-11-30T09:00:00')).toBe('2026-12-01'));
 });
 
 describe('hayQueAvisarAlSalir', () => {

@@ -74,15 +74,19 @@ export function nombreCorto(nombre: string): string {
   return b ? `${a} ${b[0]}.` : a ?? '';
 }
 
-/** Pedido que se está armando: antes de las 6:45 el de HOY (se captura de noche y cierra 6:45); desde las 6:45 el de mañana.
- *  Espejo de `CIERRE` en pedido_vivo.py. */
+/** Espejo de `CIERRE` / `LIMITE_REABIERTO` en pedido_vivo.py (09-dic: 6:45 → 9:00 para la prueba en vivo). */
+export const CIERRE_MIN = 9 * 60;
+export const HORA_CIERRE = '9:00';
+export const HORA_REABIERTO = '9:15';
+
+/** Pedido que se está armando: antes del cierre el de HOY (se captura de noche/madrugada); desde el cierre el de mañana. */
 export function diaDelPedido(ahora: Date = new Date()): string {
   const d = new Date(ahora);
-  if (d.getHours() * 60 + d.getMinutes() >= 6 * 60 + 45) d.setDate(d.getDate() + 1);
+  if (d.getHours() * 60 + d.getMinutes() >= CIERRE_MIN) d.setDate(d.getDate() + 1);
   return hoyISO(d);
 }
 
-/** Reabierto y sin mandar, quien puede mandar no debe irse: el cron no lo manda hasta las 7:00 y el panadero
+/** Reabierto y sin mandar, quien puede mandar no debe irse: el cron no lo manda hasta HORA_REABIERTO y el panadero
  *  se quedaría con el PDF viejo. */
 export function hayQueAvisarAlSalir(g: Pick<Rejilla, 'reabierto' | 'enviado' | 'puede_enviar'> | null): boolean {
   return !!g && g.reabierto && !g.enviado && g.puede_enviar;

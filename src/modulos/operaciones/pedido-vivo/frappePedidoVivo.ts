@@ -12,7 +12,7 @@ export interface Rejilla {
   fecha: string; pedido: string | null; cerrado: boolean; editables: string[];
   sitio: string; yo: string;
   enviado: boolean; cerrado_por: string | null; puede_enviar: boolean;   // «Guardar y enviar» (fase 3)
-  reabierto: boolean; puede_reabrir: boolean;                           // corregir lo mandado, hasta las 7:00 (01-dic)
+  reabierto: boolean; puede_reabrir: boolean;                           // corregir lo mandado, hasta HORA_REABIERTO (01-dic)
   grupos: Record<string, string[]>; destinos: string[]; panes: PanPedido[];
   etiquetas?: Record<string, string>;                                   // MILA se enseña «MILAGRO» (04-dic)
   piezas: Record<string, Record<string, number>>;
