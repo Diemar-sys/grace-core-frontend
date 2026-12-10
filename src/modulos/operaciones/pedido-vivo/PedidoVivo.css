@@ -178,3 +178,28 @@ thead .pv-clave { color: var(--tv-cream); }
   .pv-acciones { width: 100%; justify-content: space-between; }
   .pv-filtros { padding: .7rem 1rem; gap: var(--space-3); }
 }
+
+/* 10-dic: Bolillo por tandas — píldoras Pedido/Bolillo (activa = marca sólida), suma por destino y casillas que salen de las tandas */
+.pv-vista {
+  padding: .35rem .95rem; border: none; border-radius: var(--radius-pill); font: inherit; font-size: .8rem; font-weight: 600;
+  background: transparent; color: var(--tv-ink-soft); cursor: pointer; transition: background .2s ease, color .2s ease;
+}
+.pv-vista:hover { background: var(--tv-cream); }
+.pv-vista.activa { background: var(--color-brand); color: #fff; }
+.pv-bolillo .pv-tabla { min-width: 0; width: auto; }
+.pv-bolillo .pv-tabla th small { font-weight: 400; opacity: .7; }
+.pv-bolillo .pv-celda input { width: 5rem; }
+/* todos los renglones del Bolillo del mismo alto que los que tienen casilla: tandas, sumas y TOTALES se ven parejos */
+.pv-bolillo .pv-tabla tbody td { height: 2.4rem; }
+.pv-bolillo .pv-tabla td:not(:first-child) { text-align: right; padding-right: .7rem !important; }
+.pv-bv-suma td { font-weight: 700; font-family: var(--tv-mono); background: var(--tv-cream); }
+/* TOTALES: lo que lee el panadero de un vistazo → más grande, como el «Total $» de la rejilla */
+.pv-bv-totales td { font-size: 1rem; font-weight: 700; font-family: var(--tv-mono); font-variant-numeric: tabular-nums; }
+.pv-bv-totales td:first-child { font-family: inherit; }
+.pv-bv-gran td { background: color-mix(in srgb, var(--color-brand) 12%, var(--color-surface)); color: var(--color-brand); font-size: 1.1rem; border-top: 2px solid var(--color-brand); }
+.pv-de-tandas { font-style: italic; }
+/* la 1a columna del Bolillo es la ÚNICA fija: va pegada a la izquierda (no deja el hueco de CLAVE como .pv-producto) */
+.pv-bv-tanda { left: 0; min-width: 12rem; padding: 0 .6rem !important; font-weight: 500; }
+/* el Bolillo tiene UN renglón de encabezado (sin el de grupos): va pegado arriba, no a 1.75rem; nombres más grandes */
+.pv-bolillo .pv-destinos th { top: 0; font-size: .8rem; padding: .7rem .7rem; }
+.pv-bolillo .pv-destinos th small { font-size: .7rem; }

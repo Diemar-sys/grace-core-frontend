@@ -9,7 +9,9 @@ import ConfirmModal from '../../../compartido/components/modals/ConfirmModal';
 import useConfirmModal from '../../../compartido/hooks/useConfirmModal';
 import { fechaCorta } from '../../../compartido/utils/hora';
 import { pesos } from '../../../compartido/utils/formato';
-import { pedidoVivoService, urlHojas, type CeldaGuardada, type PanPedido, type Presencia, type Rejilla } from './frappePedidoVivo';
+import { pedidoVivoService, urlHojas, type AvisoTanda, type CeldaGuardada, type PanPedido, type Presencia, type Rejilla } from './frappePedidoVivo';
+import BolilloVivo from './BolilloVivo';
+import { aplicarTanda, casillasDeTandas, llaveTanda, piezasDeCharolas } from './tandasBolillo';
 import useAvisoSinGuardar from '../hoja/useAvisoSinGuardar';
 import { agruparPorSeccion, altoDelMarco, aplicarCelda, charolasYPiezas, diaDelPedido, HORA_CIERRE, HORA_REABIERTO, hayQueAvisarAlSalir, pasoDeTecla, colorDe, nombreCorto, piezasDeTexto, piezasDelPan, vigentes } from './rejilla';
 import { escucharRealtime } from './realtime';
@@ -33,12 +35,13 @@ interface FilaProps {
   pan: PanPedido; fila: number; destinos: string[]; editables: Set<string>; cerrado: boolean; precio: number;
   piezas: Rejilla['piezas']; texto: Record<string, string>; estado: Record<string, 'guardando' | 'error'>;
   porCelda: Map<string, Presencia[]>; acciones: MutableRefObject<Acciones>;
+  deTandas: Set<string>;                                               // 10-dic: bolillo = suma de tandas, no se teclea
 }
 
 /** Una fila de la rejilla. 30-nov (Diemar: «lo siento muy lento»): 227 panes × 13 destinos; sin esto una tecla
  *  repintaba las 227 filas. Las maps llegan enteras pero solo se comparan SUS 13 celdas → una tecla repinta 1 fila.
  *  Las acciones van por ref (siempre las últimas, misma identidad) para no romper la comparación. */
-const Fila = memo(function Fila({ pan, fila, destinos, editables, cerrado, precio, piezas, texto, estado, porCelda, acciones }: FilaProps) {
+const Fila = memo(function Fila({ pan, fila, destinos, editables, cerrado, precio, piezas, texto, estado, porCelda, acciones, deTandas }: FilaProps) {
   return (
     <tr>
       <td className="pv-fija pv-clave">{pan.item_code}</td>
@@ -53,6 +56,9 @@ const Fila = memo(function Fila({ pan, fila, destinos, editables, cerrado, preci
         const etiqueta = otros && (
           <span className="pv-etiqueta">{nombreCorto(otros[0].nombre)}{otros.length > 1 ? ` +${otros.length - 1}` : ''}</span>
         );
+        if (deTandas.has(k)) {
+          return <td key={d} data-celda={k} data-col={d} className={'pv-ajena pv-de-tandas' + marca} title="Se captura en «Bolillo», por tandas">{etiqueta}{valor}</td>;
+        }
         if (!editables.has(d) || cerrado) {
           return <td key={d} data-celda={k} data-col={d} className={'pv-ajena' + marca} title={titulo}>{etiqueta}{valor}</td>;
         }
@@ -78,7 +84,7 @@ const Fila = memo(function Fila({ pan, fila, destinos, editables, cerrado, preci
   );
 }, (a, b) => {
   if (a.pan !== b.pan || a.fila !== b.fila || a.destinos !== b.destinos || a.editables !== b.editables
-    || a.cerrado !== b.cerrado || a.precio !== b.precio) return false;
+    || a.cerrado !== b.cerrado || a.precio !== b.precio || a.deTandas !== b.deTandas) return false;
   // O(13) por fila: más barato que repintarla
   return a.destinos.every(d => {
     const k = llave(d, a.pan.item_code);
@@ -99,12 +105,15 @@ export default function PedidoVivo() {
   const [colPrecio, setColPrecio] = useState('');                       // de qué columna es el $ que se enseña
   const [colViva, setColViva] = useState('');                           // columna donde está el cursor: se pinta entera
   const foco = useRef('');                                             // celda donde estoy (`destino|item`)
+  const [vista, setVista] = useState<'pedido' | 'bolillo'>('pedido');   // 10-dic: la pestaña BOLILLO
+  const [textoBol, setTextoBol] = useState<Record<string, string>>({}); // charolas tecleadas sin guardar (`destino|tanda|item`)
+  const [estadoBol, setEstadoBol] = useState<Record<string, 'guardando' | 'error'>>({});
 
   const cargar = useCallback(async () => {
     setError('');
     try {
       setRejilla(await pedidoVivoService.abrir(fecha));
-      setTexto({}); setEstado({});
+      setTexto({}); setEstado({}); setTextoBol({}); setEstadoBol({});
     } catch (e) { setRejilla(null); setError((e as Error).message); }
   }, [fecha]);
   useEffect(() => { cargar(); }, [cargar]);
@@ -119,6 +128,7 @@ export default function PedidoVivo() {
         const d = datos as { fecha?: string };
         if (d?.fecha !== dia) return;                                  // otro día abierto en otra pantalla
         if (evento === 'pedido_celda') setRejilla(g => g && aplicarCelda(g, datos as CeldaGuardada));
+        if (evento === 'pedido_tanda') setRejilla(g => g?.bolillo ? { ...g, bolillo: aplicarTanda(g.bolillo, datos as AvisoTanda) } : g);
         if (evento === 'pedido_cerrado') {
           const { cerrado_por } = datos as { cerrado_por: string };
           setRejilla(g => g && { ...g, cerrado: true, enviado: true, cerrado_por, puede_reabrir: g.puede_enviar });
@@ -166,7 +176,7 @@ export default function PedidoVivo() {
     ajustar();
     window.addEventListener('resize', ajustar);
     return () => window.removeEventListener('resize', ajustar);
-  }, [hayRejilla, vivos.length, error]);
+  }, [hayRejilla, vivos.length, error, vista]);
   // «seguir» a alguien: clic en su píldora → la rejilla se desplaza hasta su celda
   const irA = (celda: string) => {
     if (!celda) return;
@@ -183,6 +193,10 @@ export default function PedidoVivo() {
   const panes = rejilla?.panes, listaEditables = rejilla?.editables;
   const secciones = useMemo(() => agruparPorSeccion(panes ?? []), [panes]);
   const editables = useMemo(() => new Set(listaEditables ?? []), [listaEditables]);
+  // depende de la PLANTILLA (destinos y panes, en texto), no de lo pedido: guardar una tanda no repinta las 227 filas
+  const destinosBol = rejilla?.bolillo?.destinos.map(d => d.destino).join(',') ?? '';
+  const panesBol = rejilla?.bolillo?.items.map(i => i.item_code).join(',') ?? '';
+  const deTandas = useMemo(() => casillasDeTandas(destinosBol, panesBol), [destinosBol, panesBol]);
   // $ de la columna donde estoy; un cliente solo tiene la suya (el servidor no manda otras)
   const dp = editables.has(colPrecio) ? colPrecio : rejilla?.editables[0] ?? '';
   // índice de fila por pan, en un Map: buscarlo con indexOf dentro del render sería O(n²)
@@ -210,11 +224,37 @@ export default function PedidoVivo() {
     }
   };
 
-  // «Guardar y enviar»: primero guarda lo tecleado que falte; si algo quedó en rojo, no manda
+  /** Guarda una tanda de bolillo (charolas). false = quedó en rojo. */
+  const guardarTanda = async (destino: string, tanda: number, item: string): Promise<boolean> => {
+    const k = llaveTanda(destino, tanda, item);
+    const b = rejilla?.bolillo;
+    if (!rejilla || !b || textoBol[k] === undefined) return true;
+    const ppc = b.items.find(i => i.item_code === item)?.por_charola ?? 0;
+    const antes = b.destinos.find(d => d.destino === destino)?.tandas.find(t => t.tanda === tanda)?.piezas[item] ?? 0;
+    const piezas = piezasDeCharolas(textoBol[k], ppc);
+    if (piezas === null) { setEstadoBol(s => ({ ...s, [k]: 'error' })); return false; }
+    if (piezas === antes) { setTextoBol(({ [k]: _, ...resto }) => resto); return true; }
+    setEstadoBol(s => ({ ...s, [k]: 'guardando' }));
+    try {
+      // se manda lo tecleado tal cual: el servidor decide con SU charola del catálogo
+      const r = await pedidoVivoService.guardarTanda(rejilla.fecha, destino, tanda, item, textoBol[k]);
+      setRejilla(g => g && { ...aplicarCelda(g, r), bolillo: g.bolillo && aplicarTanda(g.bolillo, { destino, tanda, item_code: item, piezas: r.piezas_tanda }) });
+      setTextoBol(({ [k]: _, ...resto }) => resto);
+      setEstadoBol(({ [k]: _, ...resto }) => resto);
+      return true;
+    } catch (e) {
+      setEstadoBol(s => ({ ...s, [k]: 'error' }));
+      setError((e as Error).message);
+      return false;
+    }
+  };
+
+  // «Guardar y enviar»: primero guarda lo tecleado que falte (rejilla y bolillo); si algo quedó en rojo, no manda
   const mandar = useConfirmModal<boolean>(async () => {
     if (!rejilla) return;
     const pendientes = Object.keys(texto).map(k => k.split('|') as [string, string]);
-    const guardadas = await Promise.all(pendientes.map(([d, item]) => guardar(d, item)));
+    const tandas = Object.keys(textoBol).map(k => k.split('|')).map(([d, n, item]) => guardarTanda(d, Number(n), item));
+    const guardadas = await Promise.all([...pendientes.map(([d, item]) => guardar(d, item)), ...tandas]);
     if (guardadas.includes(false)) throw new Error('Hay celdas en rojo que no se guardaron. Corrígelas antes de mandar.');
     const r = await pedidoVivoService.guardarYEnviar(rejilla.fecha);
     setRejilla(g => g && { ...g, cerrado: true, enviado: true, cerrado_por: r.cerrado_por, puede_reabrir: g.puede_enviar });
@@ -295,6 +335,19 @@ export default function PedidoVivo() {
               </div>
             </div>
           )}
+          {rejilla?.bolillo?.destinos.length ? (
+            <div className="pv-campo">
+              <span className="pv-etq">Ver</span>
+              <div className="pv-fila pv-vistas" role="tablist">
+                {(['pedido', 'bolillo'] as const).map(v => (
+                  <button key={v} type="button" role="tab" aria-selected={vista === v}
+                    className={'pv-vista' + (vista === v ? ' activa' : '')} onClick={() => setVista(v)}>
+                    {v === 'pedido' ? 'Pedido' : 'Bolillo'}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
           {vivos.length > 0 && (
             <div className="pv-campo">
               <span className="pv-etq">Conectados</span>
@@ -346,7 +399,16 @@ export default function PedidoVivo() {
           />
         )}
 
-        {rejilla && (
+        {rejilla && vista === 'bolillo' && rejilla.bolillo && (
+          // el mismo marco medido que la rejilla: encabezado fijo y el final siempre a la vista
+          <div className="pv-marco" ref={marco}>
+            <BolilloVivo bolillo={rejilla.bolillo} etiquetas={rejilla.etiquetas} editables={editables} cerrado={rejilla.cerrado}
+              texto={textoBol} estado={estadoBol}
+              onTeclear={(k, v) => setTextoBol(t => ({ ...t, [k]: v }))}
+              onSalir={(d, n, item) => { guardarTanda(d, n, item); }} />
+          </div>
+        )}
+        {rejilla && vista === 'pedido' && (
           <div className="pv-marco" ref={marco}>
             {/* ponytail: una regla por la columna viva; CSS solo no sabe en qué columna está el foco */}
             {colViva && <style>{`.pv-tabla [data-col=${JSON.stringify(colViva)}] { --pv-cruz: var(--pv-cruz-color); }`
@@ -374,7 +436,8 @@ export default function PedidoVivo() {
                   {s.panes.map(p => (
                     <Fila key={p.item_code} pan={p} fila={filaDe.get(p.item_code) ?? 0} destinos={rejilla.destinos}
                       editables={editables} cerrado={rejilla.cerrado} precio={rejilla.precios[dp]?.[p.item_code] ?? 0}
-                      piezas={rejilla.piezas} texto={texto} estado={estado} porCelda={porCelda} acciones={acciones} />
+                      piezas={rejilla.piezas} texto={texto} estado={estado} porCelda={porCelda} acciones={acciones}
+                      deTandas={deTandas} />
                   ))}
                 </tbody>
               ))}

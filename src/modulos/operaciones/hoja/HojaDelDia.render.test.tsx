@@ -104,11 +104,11 @@ describe('HojaDelDia — cableado', () => {
     render(<MemoryRouter><HojaDelDia /></MemoryRouter>);
     await elegir('DELI');
     await screen.findByLabelText('Enviado CONCHAS');
-    fireEvent.click(screen.getByRole('tab', { name: 'Bolillo' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Pan blanco' }));
     expect(screen.getByText(`VISTA BOLILLO ${hoyISO()} DELI`)).toBeInTheDocument();
     expect(screen.getByLabelText('Destino')).toBeInTheDocument();     // el selector se queda
     expect(screen.queryByLabelText('Enviado CONCHAS')).toBeNull();
-    fireEvent.click(screen.getByRole('tab', { name: 'Captura' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Pan dulce y repostería' }));
     expect(await screen.findByLabelText('Enviado CONCHAS')).toBeInTheDocument();
   });
 
@@ -120,15 +120,15 @@ describe('HojaDelDia — cableado', () => {
     await elegir('DELI');
     expect(await screen.findByLabelText('Enviado BOLILLO')).toHaveValue(96);
     const destinosAntes = s.destinos.mock.calls.length;
-    fireEvent.click(screen.getByRole('tab', { name: 'Bolillo' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Pan blanco' }));
     // en «Bolillo» se guardaron 2 charolas más: el servidor ya dice 128
     s.hoja.mockResolvedValue({ ...hoja(), renglones: [{ ...BOLILLO, enviado: 128 }, R] });
-    fireEvent.click(screen.getByRole('tab', { name: 'Captura' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Pan dulce y repostería' }));
     await waitFor(() => expect(screen.getByLabelText('Enviado BOLILLO')).toHaveValue(128));
     expect(s.destinos.mock.calls.length).toBe(destinosAntes + 1);
     // quedarse en Captura y volver a picarle no relee
     const lecturas = s.hoja.mock.calls.length;
-    fireEvent.click(screen.getByRole('tab', { name: 'Captura' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Pan dulce y repostería' }));
     expect(s.hoja.mock.calls.length).toBe(lecturas);
   });
 
@@ -163,52 +163,15 @@ describe('HojaDelDia — cableado', () => {
     expect(screen.queryByRole('button', { name: 'Confirmar y cobrar' })).toBeNull();
   });
 
-  // 06-oct: el pan por charola se captura sumando charolas; el que va por pieza no tiene la casilla
-  it('🔴 + charolas: 10 y luego 5 de bolillo = 240 piezas en ENVIADO; solo en pan por charola', async () => {
-    const bol = { ...R, item_code: '3001', producto: 'BOLILLO', categoria: 'PAN BLANCO', precio: 2.5, por_charola: 16 };
-    s.hoja.mockResolvedValue({ ...hoja(), renglones: [R, bol] });
+  // 10-dic: la casilla «ch×N» se fue; el pan blanco por charola se captura en «Pan blanco» (tandas)
+  it('🔴 sin casilla de charolas aunque el pan tenga piezas por charola', async () => {
+    const bag = { ...R, item_code: '3005', producto: 'BAGUETIN', categoria: 'PAN BLANCO', precio: 12, por_charola: 8 };
+    s.hoja.mockResolvedValue({ ...hoja(), renglones: [R, bag] });
     render(<MemoryRouter><HojaDelDia /></MemoryRouter>);
     await elegir('DELI');
-    const ch = await screen.findByLabelText('Charolas BOLILLO');
-    expect(screen.queryByLabelText('Charolas CONCHAS')).toBeNull();
-    fireEvent.change(ch, { target: { value: '10' } });
-    fireEvent.keyDown(ch, { key: 'Enter' });
-    await waitFor(() => expect(screen.getByLabelText('Enviado BOLILLO')).toHaveValue(160));
-    fireEvent.change(ch, { target: { value: '5' } });
-    fireEvent.keyDown(ch, { key: 'Enter' });
-    await waitFor(() => expect(screen.getByLabelText('Enviado BOLILLO')).toHaveValue(240));
-    expect(ch).toHaveValue(null);   // la casilla se vacía para la siguiente ronda
-  });
-
-  // tablet (06-oct): el teclado numérico no tiene Enter; la tecla →| solo sale de la casilla
-  it('🔴 tablet: salir de la casilla suma; «+» suma; nunca suma dos veces lo mismo', async () => {
-    const bol = { ...R, item_code: '3001', producto: 'BOLILLO', categoria: 'PAN BLANCO', precio: 2.5, por_charola: 16 };
-    s.hoja.mockResolvedValue({ ...hoja(), renglones: [bol] });
-    render(<MemoryRouter><HojaDelDia /></MemoryRouter>);
-    await elegir('DELI');
-    const ch = await screen.findByLabelText('Charolas BOLILLO');
-    const enviado = () => screen.getByLabelText('Enviado BOLILLO');
-    fireEvent.change(ch, { target: { value: '10' } });
-    fireEvent.blur(ch);                                            // →| de la tablet
-    await waitFor(() => expect(enviado()).toHaveValue(160));
-    fireEvent.change(ch, { target: { value: '5' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Sumar charolas BOLILLO' }));
-    await waitFor(() => expect(enviado()).toHaveValue(240));
-    // tocar «+» primero saca el foco (blur) y luego hace clic: debe sumar UNA vez
-    fireEvent.change(ch, { target: { value: '1' } });
-    fireEvent.blur(ch);
-    fireEvent.click(screen.getByRole('button', { name: 'Sumar charolas BOLILLO' }));
-    await waitFor(() => expect(enviado()).toHaveValue(256));
-    expect(ch).toHaveValue(null);
-  });
-
-  it('un destino cobrado no ofrece + charolas', async () => {
-    const bol = { ...R, item_code: '3001', producto: 'BOLILLO', por_charola: 16 };
-    s.hoja.mockResolvedValue({ ...hoja({ name: 'ACC-SINV-2026-00099', grand_total: 1, outstanding_amount: 1 }), renglones: [bol] });
-    render(<MemoryRouter><HojaDelDia /></MemoryRouter>);
-    await elegir('DELI');
-    await screen.findByText(/ACC-SINV-2026-00099/);
-    expect(screen.queryByLabelText('Charolas BOLILLO')).toBeNull();
+    await screen.findByLabelText('Enviado BAGUETIN');
+    expect(screen.queryByLabelText('Charolas BAGUETIN')).toBeNull();
+    expect(screen.queryByPlaceholderText(/ch×/)).toBeNull();
   });
 
   // 06-oct: «Corregir» cancela el cobro. Se ofrece solo si el servidor dice `corregible`

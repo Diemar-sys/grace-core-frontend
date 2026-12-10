@@ -176,15 +176,6 @@ export function semanaDe(iso: string, mover = 0): { desde: string; hasta: string
   return { desde: isoLocal(lunes), hasta: isoLocal(domingo) };
 }
 
-/** «+ charolas» (06-oct): el pan blanco se manda por charola y se va sumando — 10 de
- *  bolillo (16) y luego 5 más = 240. Negativo resta para corregir; nunca baja de 0. */
-export function sumarCharolas(actual: number, charolas: number, porCharola: number): number {
-  // lo tecleado no es de fiar: texto, NaN o Infinity no mueven nada (el tope real, 0–100,000
-  // piezas, lo pone el servidor al guardar)
-  if (!Number.isFinite(charolas) || !Number.isFinite(porCharola)) return actual;
-  return Math.max(0, actual + charolas * porCharola);
-}
-
 /** Color de ENVIADO contra PEDIDO (08-oct): ámbar si se mandó menos, verde si cuadra, azul si
  *  de más. Sin pedido y sin envío no hay nada que comparar (null). Pedido > 0 y nada enviado
  *  es «falta»: al arrancar el día todo lo pedido sale en ámbar y se va poniendo verde. */

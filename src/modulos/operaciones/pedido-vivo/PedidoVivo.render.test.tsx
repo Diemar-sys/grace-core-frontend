@@ -9,7 +9,7 @@ vi.mock('react-router-dom', () => ({ Link: ({ to, children }: { to: string; chil
 vi.mock('./realtime', () => ({ escucharRealtime: () => () => {} }));
 vi.mock('./frappePedidoVivo', () => ({
   urlHojas: (f: string) => `/hojas?fecha=${f}`,
-  pedidoVivoService: { abrir: vi.fn(), guardarCelda: vi.fn(), guardarYEnviar: vi.fn(), estoy: vi.fn(), reabrir: vi.fn() },
+  pedidoVivoService: { abrir: vi.fn(), guardarCelda: vi.fn(), guardarTanda: vi.fn(), guardarYEnviar: vi.fn(), estoy: vi.fn(), reabrir: vi.fn() },
 }));
 const s = vi.mocked(pedidoVivoService);
 
@@ -261,5 +261,78 @@ describe('PedidoVivo — CHAROLAS · PIEZAS y etiquetas (04-dic)', () => {
     const [charolas, piezas] = [...fila.querySelectorAll('td.pv-cp')].map(td => td.textContent);
     expect([charolas, piezas]).toEqual(['6', '8']);              // 80 de 12
     expect(screen.queryByText('MILA')).toBeNull();
+  });
+});
+
+// 10-dic: bolillo por tandas. La casilla de la rejilla NO se teclea (sale de las tandas); en «Bolillo» se captura en
+// CHAROLAS, se manda tal cual y la rejilla queda con la suma que devuelve el servidor. «Guardar y enviar» guarda antes
+// lo que quedó tecleado en Bolillo; con una tanda en rojo, no manda.
+describe('PedidoVivo — Bolillo por tandas', () => {
+  const conBolillo = (extra: Partial<Rejilla> = {}) => rejilla({
+    panes: [{ item_code: '1001', producto: 'MANTECADA', seccion: 'MANTECA', orden: 1 },
+      { item_code: '3001', producto: 'BOLILLO', seccion: 'PAN BLANCO', orden: 2 }],
+    piezas: { DELI: { '3001': 48 } }, precios: { DELI: { '1001': 10, '3001': 5 } },
+    bolillo: {
+      items: [{ item_code: '3001', nombre: 'BOLILLO', por_charola: 16 }, { item_code: '3002', nombre: 'TELERA', por_charola: 12 }],
+      totales: ['HORNEADO', 'CRECIDO T'],
+      destinos: [{ destino: 'DELI', tandas: [
+        { tanda: 1, tipo: 'HORNEADO', segundo: '', horario: '07:00', total: 'HORNEADO', piezas: { '3001': 48 } },
+        { tanda: 2, tipo: 'TABLA', segundo: 'CRECIDO', horario: '09:00', total: 'CRECIDO T', piezas: {} }] }],
+    }, ...extra,
+  });
+  const aBolillo = async () => fireEvent.click(await screen.findByRole('tab', { name: 'Bolillo' }));
+
+  it('en la rejilla el bolillo de DELI no se teclea (y la MANTECADA sí)', async () => {
+    s.abrir.mockResolvedValue(conBolillo());
+    render(<PedidoVivo />);
+    await screen.findByLabelText('MANTECADA DELI');
+    expect(screen.queryByLabelText('BOLILLO DELI')).toBeNull();
+    expect(document.querySelector('[data-celda="DELI|3001"]')).toHaveTextContent('48');
+  });
+
+  it('en Bolillo enseña CHAROLAS (48 de 16 = 3) y guarda lo tecleado; la rejilla queda con la suma del servidor', async () => {
+    s.abrir.mockResolvedValue(conBolillo());
+    s.guardarTanda.mockResolvedValue({ fecha: '2026-12-01', destino: 'DELI', item_code: '3001', piezas: 72, total: 360,
+      pedido: 'PED-1', usuario: 'luis', tanda: 2, piezas_tanda: 24 });
+    render(<PedidoVivo />);
+    await aBolillo();
+    expect(await screen.findByLabelText('DELI HORNEADO · 07:00 BOLILLO')).toHaveValue('3');
+    const t2 = screen.getByLabelText('DELI TABLA · CRECIDO 09:00 BOLILLO');
+    fireEvent.change(t2, { target: { value: '1.5' } });
+    fireEvent.blur(t2);
+    await waitFor(() => expect(s.guardarTanda).toHaveBeenCalledWith('2026-12-01', 'DELI', 2, '3001', '1.5'));
+    await waitFor(() => expect(t2).toHaveValue('1.5'));
+    expect(screen.getByText('Total DELI').closest('tr')).toHaveTextContent('4.5');        // 3 + 1.5 charolas
+    fireEvent.click(screen.getByRole('tab', { name: 'Pedido' }));
+    await waitFor(() => expect(document.querySelector('[data-celda="DELI|3001"]')).toHaveTextContent('72'));   // rejilla = suma del servidor
+  });
+
+  it('charolas que no dan piezas enteras: rojo y no se manda al servidor', async () => {
+    s.abrir.mockResolvedValue(conBolillo());
+    render(<PedidoVivo />);
+    await aBolillo();
+    const t2 = await screen.findByLabelText('DELI TABLA · CRECIDO 09:00 BOLILLO');
+    fireEvent.change(t2, { target: { value: '0.3' } });
+    fireEvent.blur(t2);
+    await waitFor(() => expect(t2.closest('td')).toHaveClass('error'));
+    expect(s.guardarTanda).not.toHaveBeenCalled();
+  });
+
+  it('«Guardar y enviar» guarda primero la tanda tecleada; con una en rojo NO manda', async () => {
+    s.abrir.mockResolvedValue(conBolillo());
+    s.guardarTanda.mockRejectedValue(new Error('DELI ya se cobró'));
+    render(<PedidoVivo />);
+    await aBolillo();
+    fireEvent.change(await screen.findByLabelText('DELI TABLA · CRECIDO 09:00 TELERA'), { target: { value: '2' } });
+    await mandar();
+    await waitFor(() => expect(s.guardarTanda).toHaveBeenCalledWith('2026-12-01', 'DELI', 2, '3002', '2'));
+    await waitFor(() => expect(screen.getAllByText(/celdas en rojo/).length).toBeGreaterThan(0));
+    expect(s.guardarYEnviar).not.toHaveBeenCalled();
+  });
+
+  it('sin bolillo en la respuesta (servidor viejo) no hay pestaña Bolillo', async () => {
+    render(<PedidoVivo />);
+    await screen.findByLabelText('MANTECADA DELI');
+    expect(screen.queryByRole('tab', { name: 'Bolillo' })).toBeNull();
   });
 });

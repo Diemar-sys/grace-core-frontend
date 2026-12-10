@@ -18,7 +18,19 @@ export interface Rejilla {
   piezas: Record<string, Record<string, number>>;
   precios: Record<string, Record<string, number>>;
   totales: Record<string, number>;
+  bolillo?: BolilloVivo;                                                // 10-dic: bolillo por tandas
 }
+/** 10-dic: una tanda de la plantilla de un destino. `piezas` = lo pedido por pan (solo lo que no es 0). */
+export interface TandaVivo {
+  tanda: number; tipo: string; segundo: string; horario: string; total: string; piezas: Record<string, number>;
+}
+export interface BolilloVivo {
+  items: { item_code: string; nombre: string; por_charola: number }[];   // BOLILLO 16, TELERA 12, MINI 30, BAGUET 4
+  totales: string[];                                                     // HORNEADO, CRECIDO, CRECIDO T, FRIO
+  destinos: { destino: string; tandas: TandaVivo[] }[];
+}
+/** Lo que avisa el servidor al guardar una tanda (`pedido_tanda`): piezas de ESA tanda. */
+export interface AvisoTanda { fecha: string; destino: string; tanda: number; item_code: string; piezas: number; usuario: string }
 export interface CeldaGuardada {
   fecha: string; destino: string; item_code: string; piezas: number; total?: number; pedido: string; usuario: string;
 }
@@ -38,6 +50,17 @@ class FrappePedidoVivoService extends FrappeBase {
   async guardarCelda(fecha: string, destino: string, item_code: string, piezas: number): Promise<CeldaGuardada> {
     const r = await this._fetch(`${RUTA}.guardar_celda`, {
       method: 'POST', body: JSON.stringify({ fecha, destino, item_code, piezas }),
+    });
+    if (!r) throw new Error('Sin conexión con el servidor.');
+    return r.message;
+  }
+
+  /** Bolillo (10-dic): lo pedido de un pan en una tanda, en CHAROLAS (como el Excel). Devuelve la casilla de la
+   *  rejilla (la suma de las tandas, con su total $) y `piezas_tanda`. */
+  async guardarTanda(fecha: string, destino: string, tanda: number, item_code: string, charolas: string)
+    : Promise<CeldaGuardada & { tanda: number; piezas_tanda: number }> {
+    const r = await this._fetch(`${RUTA}.guardar_tanda`, {
+      method: 'POST', body: JSON.stringify({ fecha, destino, tanda, item_code, charolas }),
     });
     if (!r) throw new Error('Sin conexión con el servidor.');
     return r.message;

@@ -17,7 +17,7 @@ import { hojaService, type DestinoDia, type Hoja } from '../../../compartido/ser
 import useBorradorLocal from '../../../compartido/hooks/useBorradorLocal';
 import useAvisoSinGuardar, { haySinGuardar } from './useAvisoSinGuardar';
 import {
-  ajustesALoQueLlego, bloquesDeHoja, cambiosEnviado, cambiosPaso3, cantidad, columnasDeHoja, conDescuento, conLlegadas, conTecleado, estadoEnviado, rondaPorGuardar, sinTecleado, sumarCharolas, ticketDeHoja, totalCapturado, totalesPorDepartamento,
+  ajustesALoQueLlego, bloquesDeHoja, cambiosEnviado, cambiosPaso3, cantidad, columnasDeHoja, conDescuento, conLlegadas, conTecleado, estadoEnviado, rondaPorGuardar, sinTecleado, ticketDeHoja, totalCapturado, totalesPorDepartamento,
   type BorradorHoja, type CampoHoja,
 } from '../../../compartido/utils/hojaDia';
 import { COMISION_FIJA } from '../../../compartido/utils/liquidacion';
@@ -284,21 +284,6 @@ export default function HojaDelDia() {
     </button>
   ) : null;
   const guardarPaso3 = () => ejecutar(h => hojaService.guardarMerma(fecha, h.destino, paso3Pendiente), 'No se guardaron los cambios');
-  // 06-oct: suma las charolas tecleadas a lo ENVIADO de ese pan y vacía la casilla. La llaman
-  // tres disparadores (salir de la casilla, Enter, «+»); como la casilla queda vacía, el
-  // segundo en llegar no suma otra vez. Lee lo tecleado del borrador VIGENTE (no del render)
-  // para que dos sumas seguidas no se pisen.
-  const aplicarCharolas = (input: HTMLInputElement, item: string, guardado: number, porCharola: number) => {
-    const charolas = Number(input.value);
-    input.value = '';
-    if (!hoja || !charolas || !Number.isFinite(charolas)) return;
-    const destino = hoja.destino;
-    setBorrador(b => {
-      const tecleado = b[fecha]?.[destino]?.enviado?.[item];
-      const actual = tecleado !== undefined ? cantidad(tecleado) : guardado;
-      return conTecleado(b, fecha, destino, 'enviado', item, String(sumarCharolas(actual, charolas, porCharola)));
-    });
-  };
   // 05-nov (Diemar): copia LLEGÓ a ENVIADO de un golpe. Solo llena las casillas (borrador): se
   // cobra lo que alguien GUARDE después, con los permisos de siempre de `guardar`.
   const ajustarALoQueLlego = () => {
@@ -382,7 +367,7 @@ export default function HojaDelDia() {
             {(['captura', 'bolillo'] as const).map(m => (
               <button key={m} type="button" role="tab" aria-selected={modo === m} disabled={ocupado}
                 className={`hoja-modo__btn${modo === m ? ' hoja-modo__btn--activo' : ''}`} onClick={() => cambiarModo(m)}>
-                {m === 'captura' ? 'Captura' : 'Bolillo'}
+                {m === 'captura' ? 'Pan dulce y repostería' : 'Pan blanco'}
               </button>
             ))}
           </div>
@@ -479,35 +464,6 @@ export default function HojaDelDia() {
                                       disabled={enviadoFijo || ocupado || r.de_bolillo}
                                       onChange={e => setBorrador(b => conTecleado(b, fecha, hoja.destino, 'enviado', r.item_code, e.target.value))}
                                     />
-                                    {/* 06-oct: pan por charola — las charolas tecleadas se SUMAN en piezas al salir
-                                        de la casilla (la tecla →| de la tablet), con Enter o con «+» */}
-                                    {!!r.por_charola && !enviadoFijo && !r.de_bolillo && (
-                                      <span className="hoja-charolas">
-                                        <input
-                                          type="number"
-                                          step="any"
-                                          inputMode="decimal"
-                                          enterKeyHint="done"
-                                          className="hoja-input--charolas"
-                                          aria-label={`Charolas ${r.producto}`}
-                                          placeholder={`ch×${r.por_charola}`}
-                                          title={`Charolas de ${r.por_charola}: se suman a lo enviado (negativo resta)`}
-                                          disabled={ocupado}
-                                          onBlur={e => aplicarCharolas(e.currentTarget, r.item_code, r.enviado, r.por_charola ?? 0)}
-                                          onKeyDown={e => { if (e.key === 'Enter') aplicarCharolas(e.currentTarget, r.item_code, r.enviado, r.por_charola ?? 0); }}
-                                        />
-                                        <button
-                                          type="button"
-                                          className="hoja-btn-charolas"
-                                          aria-label={`Sumar charolas ${r.producto}`}
-                                          disabled={ocupado}
-                                          onClick={e => {
-                                            const input = e.currentTarget.previousElementSibling;
-                                            if (input instanceof HTMLInputElement) aplicarCharolas(input, r.item_code, r.enviado, r.por_charola ?? 0);
-                                          }}
-                                        >+</button>
-                                      </span>
-                                    )}
                                     </div>
                                   </td>
                                   {/* 20-oct: LLEGÓ lo anota el destino en Mi cuenta; aquí solo se ve. Contra lo
