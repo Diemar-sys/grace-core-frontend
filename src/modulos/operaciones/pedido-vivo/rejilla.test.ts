@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { agruparPorSeccion, altoDelMarco, ALTO_MINIMO, diaDelPedido, hayQueAvisarAlSalir, aplicarCelda, charolasYPiezas, colorDe, COLORES, nombreCorto, piezasDeTexto, piezasDelPan, vigentes } from './rejilla';
+import { cambioMientrasTanto, respaldoDePendientes, agruparPorSeccion, altoDelMarco, ALTO_MINIMO, diaDelPedido, hayQueAvisarAlSalir, aplicarCelda, charolasYPiezas, colorDe, COLORES, nombreCorto, piezasDeTexto, piezasDelPan, vigentes } from './rejilla';
 import type { Rejilla } from './frappePedidoVivo';
 
 const pan = (item_code: string, seccion: string | null) => ({ item_code, producto: item_code, seccion, orden: null });
@@ -109,5 +109,24 @@ describe('charolasYPiezas (04-dic, misma regla que el PDF de Telegram)', () => {
     const g = { destinos: ['P.BOSQUE', 'DELI', 'OTROS'], piezas: { 'P.BOSQUE': { '1001': 24 }, DELI: { '1001': 12 }, OTROS: { '1001': 44 } } };
     expect(piezasDelPan(g, '1001')).toBe(80);
     expect(piezasDelPan(g, '9999')).toBe(0);
+  });
+});
+
+describe('cola de salida — respaldo en la tablet (11-dic)', () => {
+  const vacio = { estado: {}, texto: {}, antes: {} };
+  it('respalda SOLO las pendientes (ámbar), con lo tecleado y el valor de antes', () => {
+    const r = respaldoDePendientes(
+      { estado: { 'DELI|1001': 'pendiente', 'DELI|1002': 'error', 'DELI|1003': 'guardando' },
+        texto: { 'DELI|1001': '7', 'DELI|1002': 'x', 'DELI|1003': '5' }, antes: { 'DELI|1001': 12 } },
+      { estado: { 'DELI|1|3001': 'pendiente' }, texto: { 'DELI|1|3001': '2' }, antes: {} });
+    expect(r).toEqual({ celdas: { 'DELI|1001': { texto: '7', antes: 12 } }, tandas: { 'DELI|1|3001': { texto: '2', antes: 0 } } });
+  });
+  it('sin pendientes → null (se borra el respaldo)', () => {
+    expect(respaldoDePendientes({ ...vacio, estado: { 'DELI|1001': 'error' } }, vacio)).toBeNull();
+  });
+  it('cambió mientras tanto: solo si había valor de antes y ya no es el mismo', () => {
+    expect(cambioMientrasTanto(12, 12)).toBe(false);
+    expect(cambioMientrasTanto(12, 24)).toBe(true);
+    expect(cambioMientrasTanto(undefined, 24)).toBe(false);
   });
 });

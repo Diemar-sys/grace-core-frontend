@@ -1,4 +1,5 @@
 import { WifiOff, Wifi } from "lucide-react";
+import { useLocation } from "react-router-dom";
 import { useConexion } from "../compartido/hooks/useConexion";
 import "./BannerConexion.css";
 
@@ -12,10 +13,17 @@ import "./BannerConexion.css";
  *
  * Sin esto, quedarse sin WiFi se veía como un error de programador en pantalla
  * («Cannot read properties of null»).
+ *
+ * 11-dic: el pedido en vivo y la Hoja se recuperan SOLOS al volver la red (reintentan lo pendiente y releen
+ * por el socket), así que ahí «Recarga» sobra y confunde: el aviso verde no sale. El rojo de «sin conexión» sí.
  */
+const SE_RECUPERAN_SOLAS = ["/pedido-vivo", "/hoja"];
+
 export default function BannerConexion() {
   const estado = useConexion();
+  const { pathname } = useLocation();
   if (estado === "ok") return null;
+  if (estado === "volvio" && SE_RECUPERAN_SOLAS.includes(pathname)) return null;
 
   const sinRed = estado === "sin-conexion";
   return (

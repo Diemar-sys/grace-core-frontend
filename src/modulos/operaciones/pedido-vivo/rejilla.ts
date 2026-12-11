@@ -92,6 +92,31 @@ export function diaDelPedido(ahora: Date = new Date()): string {
  *  servidor la rechazó (4xx) o el texto es inválido: se queda en rojo hasta corregirla. */
 export type EstadoCelda = 'guardando' | 'error' | 'pendiente';
 
+/** 11-dic (cola de salida): una casilla pendiente por red, como se respalda en la tablet: lo tecleado y lo que valía
+ *  en el servidor al teclearlo (`antes`). */
+export interface Pendiente { texto: string; antes: number }
+export interface Respaldo { celdas: Record<string, Pendiente>; tandas: Record<string, Pendiente> }
+
+/** PURO: qué se respalda en IndexedDB: SOLO las pendientes (ámbar). Sin ninguna → null (se borra el respaldo). O(p). */
+export function respaldoDePendientes(
+  celdas: { estado: Record<string, EstadoCelda>; texto: Record<string, string>; antes: Record<string, number> },
+  tandas: { estado: Record<string, EstadoCelda>; texto: Record<string, string>; antes: Record<string, number> },
+): Respaldo | null {
+  const tomar = ({ estado, texto, antes }: typeof celdas) => {
+    const out: Record<string, Pendiente> = {};
+    for (const [k, v] of Object.entries(estado)) {
+      if (v === 'pendiente' && texto[k] !== undefined) out[k] = { texto: texto[k], antes: antes[k] ?? 0 };
+    }
+    return out;
+  };
+  const r = { celdas: tomar(celdas), tandas: tomar(tandas) };
+  return Object.keys(r.celdas).length || Object.keys(r.tandas).length ? r : null;
+}
+
+/** PURO: ¿alguien cambió la casilla en el servidor desde que se tecleó? Entonces NO se manda sola: pisaría su cambio. */
+export const cambioMientrasTanto = (antes: number | undefined, ahora: number): boolean =>
+  antes !== undefined && antes !== ahora;
+
 export function hayQueAvisarAlSalir(g: Pick<Rejilla, 'reabierto' | 'enviado' | 'puede_enviar'> | null): boolean {
   return !!g && g.reabierto && !g.enviado && g.puede_enviar;
 }

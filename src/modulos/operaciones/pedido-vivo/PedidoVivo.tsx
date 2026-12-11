@@ -13,7 +13,8 @@ import { pedidoVivoService, urlHojas, type AvisoTanda, type CeldaGuardada, type 
 import BolilloVivo from './BolilloVivo';
 import { aplicarTanda, casillasDeTandas, llaveTanda, piezasDeCharolas } from './tandasBolillo';
 import useAvisoSinGuardar from '../hoja/useAvisoSinGuardar';
-import { type EstadoCelda, agruparPorSeccion, altoDelMarco, aplicarCelda, charolasYPiezas, diaDelPedido, HORA_CIERRE, HORA_REABIERTO, hayQueAvisarAlSalir, pasoDeTecla, colorDe, nombreCorto, piezasDeTexto, piezasDelPan, vigentes } from './rejilla';
+import useBorradorLocal from '../../../compartido/hooks/useBorradorLocal';
+import { type EstadoCelda, type Respaldo, cambioMientrasTanto, respaldoDePendientes, agruparPorSeccion, altoDelMarco, aplicarCelda, charolasYPiezas, diaDelPedido, HORA_CIERRE, HORA_REABIERTO, hayQueAvisarAlSalir, pasoDeTecla, colorDe, nombreCorto, piezasDeTexto, piezasDelPan, vigentes } from './rejilla';
 import { escucharRealtime } from './realtime';
 import { esFallaTransitoria } from '../../../compartido/utils/errorFrappe';
 import '../../../compartido/styles/global.css';
@@ -113,12 +114,15 @@ export default function PedidoVivo() {
   const [vista, setVista] = useState<'pedido' | 'bolillo'>('pedido');   // 10-dic: la pestaña BOLILLO
   const [textoBol, setTextoBol] = useState<Record<string, string>>({}); // charolas tecleadas sin guardar (`destino|tanda|item`)
   const [estadoBol, setEstadoBol] = useState<Record<string, EstadoCelda>>({});
+  // 11-dic (cola de salida): lo que valía la casilla en el servidor cuando se tecleó lo que quedó pendiente
+  const [base, setBase] = useState<Record<string, number>>({});
+  const [baseBol, setBaseBol] = useState<Record<string, number>>({});
 
   const cargar = useCallback(async () => {
     setError('');
     try {
       setRejilla(await pedidoVivoService.abrir(fecha));
-      setTexto({}); setEstado({}); setTextoBol({}); setEstadoBol({});
+      setTexto({}); setEstado({}); setTextoBol({}); setEstadoBol({}); setBase({}); setBaseBol({});
     } catch (e) { setRejilla(null); setError((e as Error).message); }
   }, [fecha]);
   useEffect(() => { cargar(); }, [cargar]);
@@ -168,15 +172,52 @@ export default function PedidoVivo() {
   // 11-dic: celdas pendientes por red: reintento c/5 s mientras haya; el socket al reconectar también lo dispara
   const sinRed = Object.values(estado).filter(v => v === 'pendiente').length
     + Object.values(estadoBol).filter(v => v === 'pendiente').length;
-  const reintentar = useRef(() => { /* se llena abajo, con el render vigente */ });
-  reintentar.current = () => {
-    for (const [k, v] of Object.entries(estado)) {
-      if (v === 'pendiente') { const [d, item] = k.split('|'); guardar(d, item); }
-    }
-    for (const [k, v] of Object.entries(estadoBol)) {
-      if (v === 'pendiente') { const [d, n, item] = k.split('|'); guardarTanda(d, Number(n), item); }
-    }
+  // Cola de salida (11-dic): UNA tras otra (no se forman en el candado del pedido). Si alguien cambió la casilla en
+  // el servidor desde que se tecleó, NO se manda: rojo y aviso (mandarla pisaría su cambio).
+  const enCurso = useRef(false);
+  const cambio = (destino: string, item: string, ahora: number) => {
+    const pan = rejilla?.panes.find(p => p.item_code === item)?.producto ?? item;
+    setError(`«${pan}» de ${destino} cambió mientras no estabas (ahora ${ahora}). Revísalo y vuelve a teclearlo.`);
   };
+  const reintentar = useRef(async () => { /* se llena abajo, con el render vigente */ });
+  reintentar.current = async () => {
+    if (enCurso.current || !rejilla) return;
+    enCurso.current = true;
+    try {
+      for (const [k, v] of Object.entries(estado)) {
+        if (v !== 'pendiente') continue;
+        const [d, item] = k.split('|');
+        const ahora = rejilla.piezas[d]?.[item] ?? 0;
+        if (cambioMientrasTanto(base[k], ahora)) {
+          setEstado(s => ({ ...s, [k]: 'error' })); setBase(({ [k]: _, ...r }) => r); cambio(d, item, ahora); continue;
+        }
+        await guardar(d, item);
+      }
+      for (const [k, v] of Object.entries(estadoBol)) {
+        if (v !== 'pendiente') continue;
+        const [d, n, item] = k.split('|');
+        const ahora = rejilla.bolillo?.destinos.find(x => x.destino === d)?.tandas.find(t => t.tanda === Number(n))?.piezas[item] ?? 0;
+        if (cambioMientrasTanto(baseBol[k], ahora)) {
+          setEstadoBol(s => ({ ...s, [k]: 'error' })); setBaseBol(({ [k]: _, ...r }) => r); cambio(d, item, ahora); continue;
+        }
+        await guardarTanda(d, Number(n), item);
+      }
+    } finally { enCurso.current = false; }
+  };
+
+  // Respaldo en la tablet (IndexedDB, por usuario y día): cerrar la pantalla o quedarse sin batería ya no pierde lo
+  // pendiente; al volver a abrir regresa en ámbar y la cola lo manda (con el mismo candado de arriba).
+  const respaldo = useMemo(() => respaldoDePendientes({ estado, texto, antes: base }, { estado: estadoBol, texto: textoBol, antes: baseBol }),
+    [estado, texto, base, estadoBol, textoBol, baseBol]);
+  useBorradorLocal(rejilla ? `pedido-vivo|${rejilla.fecha}` : null, respaldo, (r: Respaldo) => {
+    const poner = (p: Respaldo['celdas'], setT: typeof setTexto, setE: typeof setEstado, setB: typeof setBase) => {
+      setT(t => ({ ...t, ...Object.fromEntries(Object.entries(p).map(([k, x]) => [k, x.texto])) }));
+      setE(e => ({ ...e, ...Object.fromEntries(Object.keys(p).map(k => [k, 'pendiente' as const])) }));
+      setB(b => ({ ...b, ...Object.fromEntries(Object.entries(p).map(([k, x]) => [k, x.antes])) }));
+    };
+    poner(r.celdas ?? {}, setTexto, setEstado, setBase);
+    poner(r.tandas ?? {}, setTextoBol, setEstadoBol, setBaseBol);
+  });
   const hayPendientes = sinRed > 0;
   useEffect(() => {
     if (!hayPendientes) return;
@@ -241,9 +282,14 @@ export default function PedidoVivo() {
       setRejilla(g => g && aplicarCelda(g, r));
       setTexto(({ [k]: _, ...resto }) => resto);
       setEstado(({ [k]: _, ...resto }) => resto);
+      setBase(({ [k]: _, ...resto }) => resto);
       return true;
     } catch (e) {
-      if (esFallaTransitoria(e)) { setEstado(s => ({ ...s, [k]: 'pendiente' })); return false; }
+      if (esFallaTransitoria(e)) {
+        setEstado(s => ({ ...s, [k]: 'pendiente' }));
+        setBase(b => (k in b ? b : { ...b, [k]: antes }));      // el valor de cuando se tecleó (no el de un reintento)
+        return false;
+      }
       setEstado(s => ({ ...s, [k]: 'error' }));
       setError((e as Error).message);
       return false;
@@ -267,9 +313,14 @@ export default function PedidoVivo() {
       setRejilla(g => g && { ...aplicarCelda(g, r), bolillo: g.bolillo && aplicarTanda(g.bolillo, { destino, tanda, item_code: item, piezas: r.piezas_tanda }) });
       setTextoBol(({ [k]: _, ...resto }) => resto);
       setEstadoBol(({ [k]: _, ...resto }) => resto);
+      setBaseBol(({ [k]: _, ...resto }) => resto);
       return true;
     } catch (e) {
-      if (esFallaTransitoria(e)) { setEstadoBol(s => ({ ...s, [k]: 'pendiente' })); return false; }
+      if (esFallaTransitoria(e)) {
+        setEstadoBol(s => ({ ...s, [k]: 'pendiente' }));
+        setBaseBol(b => (k in b ? b : { ...b, [k]: antes }));
+        return false;
+      }
       setEstadoBol(s => ({ ...s, [k]: 'error' }));
       setError((e as Error).message);
       return false;

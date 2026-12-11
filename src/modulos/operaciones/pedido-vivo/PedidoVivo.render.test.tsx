@@ -12,6 +12,13 @@ vi.mock('./frappePedidoVivo', () => ({
   pedidoVivoService: { abrir: vi.fn(), guardarCelda: vi.fn(), guardarTanda: vi.fn(), guardarYEnviar: vi.fn(), estoy: vi.fn(), reabrir: vi.fn() },
 }));
 const s = vi.mocked(pedidoVivoService);
+// IndexedDB en memoria (11-dic, cola de salida): sobrevive al desmontar = «cerrar y volver a abrir la pantalla»
+const almacen = vi.hoisted(() => new Map<string, any>());
+vi.mock('../../../compartido/db/borradorLocal', () => ({
+  cargarBorradorForm: async (k: string) => almacen.get(k),
+  guardarBorradorForm: async (k: string, datos: any) => { if (datos == null) almacen.delete(k); else almacen.set(k, { datos, actualizado: 'x' }); },
+  borrarBorradorForm: async (k: string) => { almacen.delete(k); },
+}));
 
 const rejilla = (extra: Partial<Rejilla> = {}): Rejilla => ({
   fecha: '2026-12-01', pedido: 'PED-1', cerrado: false, editables: ['DELI'], sitio: 's', yo: 'luis',
@@ -22,6 +29,7 @@ const rejilla = (extra: Partial<Rejilla> = {}): Rejilla => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  almacen.clear();
   s.estoy.mockResolvedValue(undefined);
   s.abrir.mockResolvedValue(rejilla());
 });
@@ -386,4 +394,61 @@ describe('PedidoVivo — sin conexión: pendiente y reintento solo', () => {
     await screen.findByText(/en ámbar \(sin conexión\)/);
     expect(s.guardarYEnviar).not.toHaveBeenCalled();
   });
+});
+
+describe('PedidoVivo — cola de salida en la tablet (IndexedDB)', () => {
+  const guardada = (piezas: number) => ({ fecha: '2026-12-01', destino: 'DELI', item_code: '1001', piezas, total: piezas * 10, pedido: 'PED-1', usuario: 'luis' });
+  const sinRed = () => new Error('Sin conexión con el servidor.');
+  const pendienteYCerrar = async () => {
+    s.guardarCelda.mockRejectedValue(sinRed());
+    const { unmount } = render(<PedidoVivo />);
+    await teclear('7');
+    fireEvent.blur(screen.getByLabelText('MANTECADA DELI'));
+    await screen.findByText(/SIN GUARDAR/);
+    await waitFor(() => expect([...almacen.keys()].some(k => k.startsWith('pedido-vivo|2026-12-01'))).toBe(true));
+    unmount();                                                             // se cerró la pestaña / se acabó la batería
+  };
+
+  it('cerrar con una pendiente y volver a abrir: regresa en ámbar y entra sola; el respaldo se borra', async () => {
+    await pendienteYCerrar();
+    s.guardarCelda.mockReset().mockResolvedValue(guardada(7));
+    render(<PedidoVivo />);
+    await screen.findByText(/1 casilla SIN GUARDAR/);
+    await waitFor(() => expect(s.guardarCelda).toHaveBeenCalledWith('2026-12-01', 'DELI', '1001', 7), { timeout: 7000 });
+    await waitFor(() => expect(screen.queryByText(/SIN GUARDAR/)).toBeNull());
+    await waitFor(() => expect([...almacen.keys()].some(k => k.startsWith('pedido-vivo|'))).toBe(false));
+  }, 12000);
+
+  it('si alguien la cambió mientras tanto (0 → 24): rojo con aviso y NO se manda', async () => {
+    await pendienteYCerrar();
+    s.guardarCelda.mockReset().mockResolvedValue(guardada(7));
+    s.abrir.mockResolvedValue(rejilla({ piezas: { DELI: { '1001': 24 } }, totales: { DELI: 240 } }));
+    render(<PedidoVivo />);
+    await screen.findByText(/cambió mientras no estabas \(ahora 24\)/, undefined, { timeout: 7000 });
+    expect(screen.getByLabelText('MANTECADA DELI').closest('td')).toHaveClass('error');
+    expect(s.guardarCelda).not.toHaveBeenCalled();
+  }, 12000);
+
+  it('varias pendientes se mandan UNA tras otra, no de golpe', async () => {
+    s.abrir.mockResolvedValue(rejilla({ editables: ['DELI', 'P.REAL'], destinos: ['DELI', 'P.REAL'],
+      piezas: { DELI: {}, 'P.REAL': {} }, precios: { DELI: { '1001': 10 }, 'P.REAL': { '1001': 14 } } }));
+    s.guardarCelda.mockRejectedValue(sinRed());
+    render(<PedidoVivo />);
+    for (const col of ['DELI', 'P.REAL']) {
+      const c = await screen.findByLabelText(`MANTECADA ${col}`);
+      fireEvent.change(c, { target: { value: '5' } });
+      fireEvent.blur(c);
+    }
+    await screen.findByText(/2 casillas SIN GUARDAR/);
+    let enVuelo = 0, maximo = 0;
+    s.guardarCelda.mockReset().mockImplementation(async (_f, destino, item, piezas) => {
+      enVuelo++; maximo = Math.max(maximo, enVuelo);
+      await new Promise(r => setTimeout(r, 50));
+      enVuelo--;
+      return { ...guardada(piezas), destino, item_code: item };
+    });
+    await waitFor(() => expect(s.guardarCelda).toHaveBeenCalledTimes(2), { timeout: 7000 });
+    await waitFor(() => expect(screen.queryByText(/SIN GUARDAR/)).toBeNull());
+    expect(maximo).toBe(1);
+  }, 12000);
 });
