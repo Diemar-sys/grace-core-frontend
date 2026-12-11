@@ -17,6 +17,11 @@ vi.mock('../../../compartido/db/borradorLocal', () => ({
 }));
 vi.mock('./frappeCliente', () => ({ clienteService: { miCuenta: vi.fn(), miPedido: vi.fn(), confirmarLlegada: vi.fn(), miFactura: vi.fn() } }));
 const s = vi.mocked(clienteService);
+// socket simulado (11-dic, fase 3): se guardan los oyentes para disparar avisos desde el test
+const socket = vi.hoisted(() => ({ oyentes: null as any, sitio: '' }));
+vi.mock('../../operaciones/pedido-vivo/realtime', () => ({
+  escucharRealtime: (sitio: string, o: any) => { socket.sitio = sitio; socket.oyentes = o; return () => { socket.oyentes = null; }; },
+}));
 
 const dia = (renglones: any[], abierta = false) => ({ renglones, abierta });
 const pan = (item_code: string, producto: string, piezas: number, enviado: number, llego: number | null = null, llego_supuesto = false) =>
@@ -208,6 +213,21 @@ describe('Mi cuenta (cliente)', () => {
     fireEvent.click(guardar);
     await waitFor(() => expect(s.confirmarLlegada).toHaveBeenCalledWith('2026-10-15', [{ item_code: '1001', llego: 58 }]));
     await waitFor(() => expect(screen.getByLabelText('Te llegó CONCHA')).toHaveValue(58));
+  });
+
+  it('🔴 fase 3: matriz guarda ENVIADO → aviso del socket → se relee SU día al instante (otro día se ignora)', async () => {
+    s.miPedido.mockResolvedValue({ ...dia([pan('1001', 'CONCHA', 60, 40)], true), sitio: 'bakedata.local' });
+    await abrirPan();
+    await screen.findByRole('table', { name: 'Pedido del 2026-10-15' });
+    await waitFor(() => expect(socket.oyentes).not.toBeNull());
+    expect(socket.sitio).toBe('bakedata.local');
+    const antes = s.miPedido.mock.calls.length;
+    act(() => socket.oyentes.alEvento('mi_pedido_cambio', { fecha: '2026-10-14' }));
+    expect(s.miPedido.mock.calls.length).toBe(antes);                        // otro día: nada
+    s.miPedido.mockResolvedValue({ ...dia([pan('1001', 'CONCHA', 60, 55)], true), sitio: 'bakedata.local' });
+    act(() => socket.oyentes.alEvento('mi_pedido_cambio', { fecha: '2026-10-15' }));
+    await waitFor(() => expect(s.miPedido).toHaveBeenCalledTimes(antes + 1));
+    await screen.findByText('55');
   });
 
   // 09-nov (Diemar): «si no lo guardan, va a valer» — lo tecleado sobrevive a cerrar la pestaña

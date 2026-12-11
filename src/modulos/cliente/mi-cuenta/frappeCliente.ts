@@ -32,7 +32,7 @@ export type RenglonFactura = ReturnType<typeof renglonDeFactura>;
 /** 09-nov: por departamento y total del día, con la MISMA cuenta que la Hoja (servidor). */
 export interface DeptoDia { departamento: string; pedido: number; enviado: number; importe: number }
 export interface DetallePedido {
-  renglones: RenglonPedido[]; abierta: boolean;
+  renglones: RenglonPedido[]; abierta: boolean; sitio?: string;
   departamentos?: DeptoDia[]; total?: number; descuento?: number; se_debe?: number;
 }
 

@@ -110,17 +110,23 @@ export default function HojaDelDia() {
   // 29-oct: lo que el destino anota en Mi cuenta (LLEGÓ) aparece sin recargar: cada minuto se
   // relee la hoja y SOLO se copian los campos llego*. Si en medio salió otra petición (abrir,
   // guardar, cobrar), la relectura se tira: el folio ya no es el suyo.
+  // 11-dic (fase 3): además del minuto, el socket avisa en cuanto el destino anota (`hoja_llegada`): misma relectura.
   const destinoConLlegada = hoja?.con_llegada ? hoja.destino : '';
+  const releerLlegadas = useRef(async () => { /* se llena abajo */ });
+  releerLlegadas.current = async () => {
+    if (!destinoConLlegada) return;
+    const folio = peticionRef.current;
+    try {
+      const fresca = await hojaService.hoja(fecha, destinoConLlegada);
+      if (peticionRef.current !== folio) return;
+      setHoja(h => (h && h.destino === destinoConLlegada ? conLlegadas(h, fresca) : h));
+    } catch { /* sin red: lo intenta el siguiente minuto; no es un error del usuario */ }
+  };
   useEffect(() => {
     if (!destinoConLlegada) return;
-    const id = setInterval(async () => {
+    const id = setInterval(() => {
       if (document.hidden) return; // 29-oct: pestaña escondida o tablet bloqueada: no pregunta
-      const folio = peticionRef.current;
-      try {
-        const fresca = await hojaService.hoja(fecha, destinoConLlegada);
-        if (peticionRef.current !== folio) return;
-        setHoja(h => (h && h.destino === destinoConLlegada ? conLlegadas(h, fresca) : h));
-      } catch { /* sin red: lo intenta el siguiente minuto; no es un error del usuario */ }
+      releerLlegadas.current();
     }, RELEER_LLEGO_MS);
     return () => clearInterval(id);
   }, [destinoConLlegada, fecha]);
@@ -139,9 +145,14 @@ export default function HojaDelDia() {
     if (!sitio || !destinoVivo) return;
     return escucharRealtime(sitio, {
       alEvento: (evento, datos) => {
-        if (evento !== 'pedido_celda' || (datos as { fecha?: string })?.fecha !== fecha) return;
-        const celda = datos as CeldaPedidoVivo;
+        if ((datos as { fecha?: string })?.fecha !== fecha) return;
         const h = hojaRef.current;
+        if (evento === 'hoja_llegada') {
+          if (h?.con_llegada && h.clave_destino && (datos as { clave_destino?: string }).clave_destino === h.clave_destino) releerLlegadas.current();
+          return;
+        }
+        if (evento !== 'pedido_celda') return;
+        const celda = datos as CeldaPedidoVivo;
         if (!h || h.destino !== destinoVivo) return;
         if (conPedidoVivo(h, celda) === null) { abrirRef.current(destinoVivo); return; }
         setHoja(cur => (cur && cur.destino === destinoVivo ? conPedidoVivo(cur, celda) ?? cur : cur));

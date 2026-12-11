@@ -18,6 +18,7 @@ import { fechaCorta, fechaLarga, hastaFinDeMes, hoyISO, rangoFechas } from '../.
 import { numero, pesos } from '../../../compartido/utils/formato';
 import { coincidePan, normalizarBusqueda } from '../../../compartido/utils/buscarPan';
 import { estadoEnviado } from '../../../compartido/utils/hojaDia';
+import { escucharRealtime } from '../../operaciones/pedido-vivo/realtime';
 import { clienteService, type DetallePedido, type MiCuenta as Cuenta, type RenglonFactura, type RenglonPedido } from './frappeCliente';
 import '../../../compartido/styles/global.css';
 import './MiCuenta.css';
@@ -184,6 +185,20 @@ export default function MiCuenta() {
     }, RELEER_MS);
     return () => clearInterval(id);
   }, [dia, abierta]);
+
+  // 11-dic (fase 3): lo que matriz guarda en la Hoja (ENVIADO) llega al instante por el socket; el minuto de arriba
+  // queda de respaldo. El aviso solo trae la fecha: se relee SU día (lo tecleado vive aparte y no se pisa).
+  const sitio = detalle?.sitio;
+  useEffect(() => {
+    if (!sitio || !dia) return;
+    const releer = () => clienteService.miPedido(dia).then(r => { if (diaPedido.current === dia) setDetalle(r); })
+      .catch(() => { /* ponytail: sin red, el minuto o la reconexión lo vuelven a pedir */ });
+    return escucharRealtime(sitio, {
+      alEvento: (evento, datos) => { if (evento === 'mi_pedido_cambio' && (datos as { fecha?: string })?.fecha === dia) releer(); },
+      alConectar: reconexion => { if (reconexion) releer(); },
+      alCaer: () => { /* reconecta solo cada 3 s */ },
+    });
+  }, [sitio, dia]);
 
   // 09-nov (Diemar): lo tecleado en «Te llegó» se respalda en IndexedDB (por usuario y día) mientras
   // el día siga abierto: cerrar la pestaña o quedarse sin luz ya no lo tira. Guardar lo borra.

@@ -28,6 +28,11 @@ const R = { item_code: '1047', producto: 'CONCHAS', departamento: 'PAN DULCE', c
   impuesto: 'ieps', pedido: 40, enviado: 0, merma: 0, precio: 14, importe: 0 };
 const hoja = (factura: any = null) => ({ destino: 'DELI', camioneta: false, etapa: '' as const, renglones: [R], total: 0, comision: 0, se_debe: 0, a_favor: 0, factura });
 const s = vi.mocked(hojaService);
+// socket simulado (11-dic, fase 3)
+const socket = vi.hoisted(() => ({ oyentes: null as any }));
+vi.mock('../pedido-vivo/realtime', () => ({
+  escucharRealtime: (_sitio: string, o: any) => { socket.oyentes = o; return () => { socket.oyentes = null; }; },
+}));
 
 // 23-sep: el destino se elige en un dropdown (antes, tarjetas-botón)
 const elegir = async (destino: string) => {
@@ -738,6 +743,26 @@ describe('HojaDelDia — cableado', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(s.guardar).toHaveBeenCalled());
     expect(s.guardar.mock.calls[0][2]).toEqual([expect.objectContaining({ item_code: '1005', enviado: 30 })]);
+  });
+
+  it('🔴 fase 3: el destino anota LLEGÓ → aviso del socket → aparece sin esperar el minuto (otro destino/día no)', async () => {
+    const base = { ...hoja(), con_llegada: true, sitio: 'bakedata.local', clave_destino: 'DELI' };
+    s.hoja.mockResolvedValue({ ...base, renglones: [{ ...R, enviado: 60, llego: null }] });
+    render(<MemoryRouter><HojaDelDia /></MemoryRouter>);
+    await elegir('DELI');
+    await screen.findByLabelText('Enviado CONCHAS');
+    await waitFor(() => expect(socket.oyentes).not.toBeNull());
+    const pedidas = s.hoja.mock.calls.length;
+    const fecha = s.hoja.mock.calls[0][0];
+    act(() => socket.oyentes.alEvento('hoja_llegada', { fecha, clave_destino: 'ZAKIA' }));
+    act(() => socket.oyentes.alEvento('hoja_llegada', { fecha: '2000-01-01', clave_destino: 'DELI' }));
+    expect(s.hoja.mock.calls.length).toBe(pedidas);
+    s.hoja.mockResolvedValue({ ...base, renglones: [{ ...R, enviado: 999, llego: 58 }] });
+    act(() => socket.oyentes.alEvento('hoja_llegada', { fecha, clave_destino: 'DELI' }));
+    const fila = screen.getByLabelText('Enviado CONCHAS').closest('tr')!;
+    await waitFor(() => expect(within(fila).getByText('58')).toBeInTheDocument());
+    expect(s.hoja.mock.calls.length).toBe(pedidas + 1);
+    expect(screen.getByLabelText('Enviado CONCHAS')).toHaveValue(60);     // ENVIADO no se pisa
   });
 
   // 29-oct: lo que el destino anota en Mi cuenta aparece sin recargar; ENVIADO no se pisa
