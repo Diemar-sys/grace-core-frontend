@@ -21,6 +21,7 @@ import {
   type BorradorHoja, type CampoHoja, type CeldaPedidoVivo,
 } from '../../../compartido/utils/hojaDia';
 import { escucharRealtime } from '../pedido-vivo/realtime';
+import { esFallaTransitoria } from '../../../compartido/utils/errorFrappe';
 import { COMISION_FIJA } from '../../../compartido/utils/liquidacion';
 import { numero, pesos } from '../../../compartido/utils/formato';
 import { coincidePan, normalizarBusqueda } from '../../../compartido/utils/buscarPan';
@@ -29,6 +30,9 @@ import './HojaDelDia.css';
 
 // 29-oct: cada cuánto se relee lo que el destino anotó en Mi cuenta (LLEGÓ)
 const RELEER_LLEGO_MS = 60_000;
+// 11-dic (2b): «Guardar» que no llegó por RED (o 5xx) se reintenta solo c/5 s con «Guardar todo» (lo tecleado vive
+// en el borrador de la tablet); un 4xx (cobrado, ya salió) sigue saliendo en el modal, como siempre.
+const REINTENTO_MS = 5_000;
 
 const ESTADO: Record<DestinoDia['estado'], string> = {
   sin_capturar: 'Sin capturar', sin_confirmar: 'Sin confirmar', en_ruta: 'En ruta', regreso: 'Regresó',
@@ -65,6 +69,7 @@ export default function HojaDelDia() {
   const olvidar = (destino: string, campos: CampoHoja[]) => setBorrador(b => sinTecleado(b, fecha, destino, campos));
   // qué confirma el modal: el cobro, (camioneta) el envío, o cancelar un cobro para corregirlo
   const [accion, setAccion] = useState<null | 'cobrar' | 'envio' | 'corregir'>(null);
+  const [sinRed, setSinRed] = useState(false);       // 2b: el último «Guardar» no llegó por red
 
   // Guarda de carrera (C2, 22-sep): cambiar de destino/fecha con una
   // petición en vuelo podía pintar la hoja VIEJA encima de la selección
@@ -227,7 +232,11 @@ export default function HojaDelDia() {
         if (peticionRef.current === folio) setHoja(fresca);
       }
       await cargarDestinos();
-    } catch (e: any) { setError(e?.message || 'No se guardó'); }
+      setSinRed(false);
+    } catch (e: any) {
+      if (esFallaTransitoria(e)) setSinRed(true);
+      else setError(e?.message || 'No se guardó');
+    }
     finally { setOcupado(false); }
   };
 
@@ -239,9 +248,24 @@ export default function HojaDelDia() {
     try {
       await guardarEnServidor(hoja.destino, renglones);
       await cargarDestinos();
-    } catch (e: any) { setError(e?.message || 'No se guardó'); }
+      setSinRed(false);
+    } catch (e: any) {
+      if (esFallaTransitoria(e)) setSinRed(true);
+      else setError(e?.message || 'No se guardó');
+    }
     finally { setOcupado(false); }
   };
+
+  // 2b: sin red, se reintenta TODO lo tecleado (todos los destinos del borrador) hasta que entre; sin nada
+  // tecleado ya no hay qué reintentar. Ref: el intervalo llama la versión de ESTE render.
+  const reintentarRef = useRef(() => { /* se llena abajo */ });
+  reintentarRef.current = () => { if (!ocupado) guardarTodo(); };   // uno a la vez aunque la red esté lenta
+  useEffect(() => {
+    if (!sinRed) return;
+    if (!porGuardar) { setSinRed(false); return; }
+    const id = setInterval(() => reintentarRef.current(), REINTENTO_MS);
+    return () => clearInterval(id);
+  }, [sinRed, porGuardar]);
 
   // C1 (22-sep, controller): el modal de «Confirmar y cobrar» enseña
   // totalCapturado (lo tecleado, todavía sin guardar); `confirmar` en el
@@ -404,6 +428,12 @@ export default function HojaDelDia() {
             </button>
           )}
         </div>
+        )}
+
+        {sinRed && (
+          <div className="hoja-sin-red" role="alert">
+            ⚠ Sin conexión: lo tecleado NO se ha guardado. Se reintenta solo — no cierres esta pantalla.
+          </div>
         )}
 
         {vista === 'estado' && <EstadoCuentaHoja />}

@@ -887,7 +887,7 @@ describe('HojaDelDia — Guardar todo (25-sep)', () => {
   it('🔴 si el servidor rechaza la ronda, lo tecleado se queda y se ve el error', async () => {
     almacen.set('hoja-dia', { datos: { [hoyISO()]: { ZAKIA: { enviado: { 1047: '5' } } } }, actualizado: 'x' });
     s.destinos.mockResolvedValue([dia('ZAKIA')]);
-    s.guardarTodo.mockRejectedValue(new Error('ZAKIA ya se cobró'));
+    s.guardarTodo.mockRejectedValue(Object.assign(new Error('ZAKIA ya se cobró'), { status: 417 }));  // rechazo real: FrappeBase pone status
     render(<MemoryRouter><HojaDelDia /></MemoryRouter>);
     fireEvent.click(await screen.findByRole('button', { name: 'Guardar todo (1)' }));
     expect(await screen.findByText('ZAKIA ya se cobró')).toBeInTheDocument();
@@ -909,4 +909,41 @@ describe('HojaDelDia — Guardar todo (25-sep)', () => {
     await waitFor(() => expect(screen.getByLabelText('Enviado CONCHAS')).not.toBeDisabled());
   });
 
+});
+
+// 11-dic (2b): «Guardar» sin red no tira lo tecleado: aviso fijo y se reintenta solo (Guardar todo del borrador);
+// un rechazo del servidor (4xx) sigue en el modal y NO se reintenta.
+describe('HojaDelDia — sin conexión al guardar (2b)', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    almacen.clear();
+    s.destinos.mockResolvedValue([{ destino: 'DELI', grupo: 'CLIENTES', camioneta: false, total: 0, comision: 0, se_debe: 0, estado: 'sin_capturar', factura: null }]);
+    s.hoja.mockResolvedValue(hoja());
+  });
+  const teclearYGuardar = async () => {
+    render(<MemoryRouter><HojaDelDia /></MemoryRouter>);
+    await elegir('DELI');
+    fireEvent.change(await screen.findByLabelText('Enviado CONCHAS'), { target: { value: '30' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+  };
+
+  it('sin red: aviso, sin modal; vuelve la red y «Guardar todo» lo mete solo', async () => {
+    s.guardar.mockRejectedValue(new Error('Sin conexión con el servidor.'));
+    s.guardarTodo.mockResolvedValue(['DELI']);
+    await teclearYGuardar();
+    await screen.findByText(/Sin conexión: lo tecleado NO se ha guardado/);
+    expect(screen.queryByText('Sin conexión con el servidor.')).toBeNull();
+    await waitFor(() => expect(s.guardarTodo).toHaveBeenCalledWith(expect.any(String), { DELI: [{ item_code: '1047', enviado: 30 }] }),
+      { timeout: 7000 });
+    await waitFor(() => expect(screen.queryByText(/lo tecleado NO se ha guardado/)).toBeNull());
+  }, 10000);
+
+  it('4xx (ya cobrado): modal con el mensaje, sin aviso de red y sin reintento', async () => {
+    s.guardar.mockRejectedValue(Object.assign(new Error('DELI ya se cobró'), { status: 417 }));
+    await teclearYGuardar();
+    await screen.findByText('DELI ya se cobró');
+    expect(screen.queryByText(/lo tecleado NO se ha guardado/)).toBeNull();
+    await new Promise(r => setTimeout(r, 5600));
+    expect(s.guardarTodo).not.toHaveBeenCalled();
+  }, 10000);
 });

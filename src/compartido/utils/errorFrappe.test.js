@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { parseErrorFrappe, logError } from './errorFrappe';
+import { parseErrorFrappe, logError, esFallaTransitoria } from './errorFrappe';
 
 describe('errorFrappe — parseErrorFrappe (traducción de errores)', () => {
   it('valuation_rate → "Sin stock disponible" con código de artículo', () => {
@@ -87,5 +87,21 @@ describe('errorFrappe — logError (punto único)', () => {
     logError('Stock origen', err);
     expect(spy).toHaveBeenCalledWith('[Stock origen]', err);
     spy.mockRestore();
+  });
+});
+
+describe('esFallaTransitoria — qué se reintenta solo (11-dic)', () => {
+  const conStatus = (status) => Object.assign(new Error('x'), { status });
+  it('sin respuesta del servidor (sin status) → sí', () => {
+    expect(esFallaTransitoria(new Error('Sin conexión con el servidor.'))).toBe(true);
+  });
+  it('5xx (deploy, nginx) → sí', () => {
+    expect(esFallaTransitoria(conStatus(502))).toBe(true);
+    expect(esFallaTransitoria(conStatus(503))).toBe(true);
+  });
+  it('4xx: el servidor decidió (cerrado, cobrado, sin permiso) → NO', () => {
+    expect(esFallaTransitoria(conStatus(417))).toBe(false);
+    expect(esFallaTransitoria(conStatus(403))).toBe(false);
+    expect(esFallaTransitoria(conStatus(499))).toBe(false);
   });
 });

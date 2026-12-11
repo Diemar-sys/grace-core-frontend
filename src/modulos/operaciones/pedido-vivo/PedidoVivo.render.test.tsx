@@ -336,3 +336,54 @@ describe('PedidoVivo — Bolillo por tandas', () => {
     expect(screen.queryByRole('tab', { name: 'Bolillo' })).toBeNull();
   });
 });
+
+// 11-dic (2b): la red se cae o brinca entre dos redes → la casilla queda en ÁMBAR con aviso fijo y se reintenta sola;
+// un rechazo del servidor (4xx: cerrado, cobrado) queda en ROJO y no se reintenta (repetirlo no cambia nada).
+describe('PedidoVivo — sin conexión: pendiente y reintento solo', () => {
+  const guardada = { fecha: '2026-12-01', destino: 'DELI', item_code: '1001', piezas: 7, total: 70, pedido: 'PED-1', usuario: 'luis' };
+  const conStatus = (msg: string, status: number) => Object.assign(new Error(msg), { status });
+
+  it('sin red: ámbar + aviso; vuelve la red y entra sola, sin modal de error', async () => {
+    s.guardarCelda.mockRejectedValueOnce(new Error('Sin conexión con el servidor.')).mockResolvedValue(guardada);
+    render(<PedidoVivo />);
+    await teclear('7');
+    fireEvent.blur(screen.getByLabelText('MANTECADA DELI'));
+    await screen.findByText(/Sin conexión: 1 casilla SIN GUARDAR/);
+    expect(screen.getByLabelText('MANTECADA DELI').closest('td')).toHaveClass('pendiente');
+    expect(screen.queryByText('Sin conexión con el servidor.')).toBeNull();     // no es culpa de quien captura
+    await waitFor(() => expect(s.guardarCelda).toHaveBeenCalledTimes(2), { timeout: 7000 });
+    await waitFor(() => expect(screen.queryByText(/SIN GUARDAR/)).toBeNull());
+    expect(s.guardarCelda).toHaveBeenLastCalledWith('2026-12-01', 'DELI', '1001', 7);
+    expect(screen.getByLabelText('MANTECADA DELI').closest('td')).not.toHaveClass('pendiente');
+  }, 10000);
+
+  it('5xx (deploy) también se reintenta', async () => {
+    s.guardarCelda.mockRejectedValueOnce(conStatus('HTTP 502', 502)).mockResolvedValue(guardada);
+    render(<PedidoVivo />);
+    await teclear('7');
+    fireEvent.blur(screen.getByLabelText('MANTECADA DELI'));
+    await screen.findByText(/SIN GUARDAR/);
+    await waitFor(() => expect(screen.queryByText(/SIN GUARDAR/)).toBeNull(), { timeout: 7000 });
+  }, 10000);
+
+  it('4xx (ya cerró): rojo con su mensaje y NO se reintenta', async () => {
+    s.guardarCelda.mockRejectedValue(conStatus('El pedido del 2026-12-01 ya cerró (9:00).', 417));
+    render(<PedidoVivo />);
+    await teclear('7');
+    fireEvent.blur(screen.getByLabelText('MANTECADA DELI'));
+    await screen.findByText(/ya cerró/);
+    expect(screen.getByLabelText('MANTECADA DELI').closest('td')).toHaveClass('error');
+    expect(screen.queryByText(/SIN GUARDAR/)).toBeNull();
+    await new Promise(r => setTimeout(r, 5600));
+    expect(s.guardarCelda).toHaveBeenCalledTimes(1);
+  }, 10000);
+
+  it('con una pendiente, «Guardar y enviar» no manda', async () => {
+    s.guardarCelda.mockRejectedValue(new Error('Sin conexión con el servidor.'));
+    render(<PedidoVivo />);
+    await teclear('7');
+    await mandar();
+    await screen.findByText(/en ámbar \(sin conexión\)/);
+    expect(s.guardarYEnviar).not.toHaveBeenCalled();
+  });
+});

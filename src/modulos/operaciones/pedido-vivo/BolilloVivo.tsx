@@ -5,7 +5,7 @@
 import { useMemo, type KeyboardEvent } from 'react';
 import type { BolilloVivo as Bolillo } from './frappePedidoVivo';
 import { enCharolas, etiquetaTanda, llaveTanda, sumaDestino, totalesPorTipo } from './tandasBolillo';
-import { pasoDeTecla } from './rejilla';
+import { pasoDeTecla, type EstadoCelda } from './rejilla';
 
 interface Props {
   bolillo: Bolillo;
@@ -13,7 +13,7 @@ interface Props {
   editables: Set<string>;
   cerrado: boolean;
   texto: Record<string, string>;
-  estado: Record<string, 'guardando' | 'error'>;
+  estado: Record<string, EstadoCelda>;
   onTeclear: (k: string, valor: string) => void;
   onSalir: (destino: string, tanda: number, item: string) => void;
 }

@@ -88,6 +88,10 @@ export function diaDelPedido(ahora: Date = new Date()): string {
 
 /** Reabierto y sin mandar, quien puede mandar no debe irse: el cron no lo manda hasta HORA_REABIERTO y el panadero
  *  se quedaría con el PDF viejo. */
+/** 11-dic: estado de una casilla al guardar. `pendiente` = no llegó por red (o 5xx): se reintenta sola; `error` = el
+ *  servidor la rechazó (4xx) o el texto es inválido: se queda en rojo hasta corregirla. */
+export type EstadoCelda = 'guardando' | 'error' | 'pendiente';
+
 export function hayQueAvisarAlSalir(g: Pick<Rejilla, 'reabierto' | 'enviado' | 'puede_enviar'> | null): boolean {
   return !!g && g.reabierto && !g.enviado && g.puede_enviar;
 }

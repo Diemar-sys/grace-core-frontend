@@ -27,6 +27,16 @@ export function logError(contexto: string, err: unknown) {
 }
 
 /**
+ * 11-dic: ¿se vale reintentar solo? Sí cuando el servidor NO contestó (red caída, brinco entre dos redes: el
+ * servicio lanza sin `status`) o contestó 5xx (deploy, nginx reiniciando). No con 4xx: el servidor DECIDIÓ
+ * (cerrado, cobrado, sin permiso) y repetirlo no cambia nada; eso se queda en rojo con su mensaje.
+ */
+export function esFallaTransitoria(err: unknown): boolean {
+  const status = (err as { status?: number } | null)?.status;
+  return typeof status !== 'number' || status >= 500;
+}
+
+/**
  * Parsea un error de Frappe y devuelve título + mensaje amigable.
  * @param {Error|string} err
  * @returns {{ title: string, message: string }}

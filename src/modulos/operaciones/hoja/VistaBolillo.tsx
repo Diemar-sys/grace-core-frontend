@@ -7,6 +7,7 @@
 // Spec: gestion_panaderia/docs/superpowers/specs/2026-10-08-bolillo-tandas-design.md
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { escucharRealtime } from '../pedido-vivo/realtime';
+import { esFallaTransitoria } from '../../../compartido/utils/errorFrappe';
 import ModalError from '../../../compartido/components/modals/ModalError';
 import useBorradorLocal from '../../../compartido/hooks/useBorradorLocal';
 import { hojaService, type BolilloDia, type ItemBolillo, type Tanda } from '../../../compartido/services/frappeHoja';
@@ -112,6 +113,7 @@ export default function VistaBolillo({ fecha, destino }: { fecha: string; destin
   const [dia, setDia] = useState<BolilloDia | null>(null);
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const [sinRed, setSinRed] = useState(false);       // 11-dic (2b): el último «Guardar» no llegó por red
   // lo tecleado sin guardar, por fecha, en IndexedDB (como la Captura): recargar no lo tira
   const [borrador, setBorrador] = useState<BorradorBolillo>({});
   useBorradorLocal('bolillo-dia', Object.keys(borrador).length ? borrador : null, setBorrador);
@@ -169,9 +171,23 @@ export default function VistaBolillo({ fecha, destino }: { fecha: string; destin
       setDia(d);
       // ya está en el servidor; lo tecleado de OTROS destinos se queda
       setBorrador(b => ({ ...b, [fecha]: sinDestino(b[fecha] ?? {}, destino) }));
-    } catch (e: any) { setError(e?.message || 'No se guardó el bolillo'); }
+      setSinRed(false);
+    } catch (e: any) {
+      if (esFallaTransitoria(e)) setSinRed(true);     // lo tecleado sigue en el borrador: se reintenta solo
+      else setError(e?.message || 'No se guardó el bolillo');
+    }
     finally { setOcupado(false); }
   };
+
+  // 2b: sin red, reintento c/5 s del mismo «Guardar» (destino elegido) hasta que entre o ya no haya cambios
+  const reintentar = useRef(() => { /* se llena abajo */ });
+  reintentar.current = () => { if (!ocupado) guardar(); };
+  useEffect(() => {
+    if (!sinRed) return;
+    if (!pendientes) { setSinRed(false); return; }
+    const id = setInterval(() => reintentar.current(), 5_000);
+    return () => clearInterval(id);
+  }, [sinRed, pendientes]);
 
   const modalError = <ModalError isOpen={Boolean(error)} message={error} onClose={() => setError('')} />;
   if (!dia) return <>{!error && <p className="bolillo__vacio">Cargando el bolillo…</p>}{modalError}</>;
@@ -194,6 +210,11 @@ export default function VistaBolillo({ fecha, destino }: { fecha: string; destin
 
   return (
     <section className="bolillo">
+      {sinRed && (
+        <div className="hoja-sin-red" role="alert">
+          ⚠ Sin conexión: el bolillo tecleado NO se ha guardado. Se reintenta solo — no cierres esta pantalla.
+        </div>
+      )}
       <div className="bolillo__barra">
         <p>Se teclea solo lo <strong>ENVIADO</strong>. Bolillo y telera: charolas (<strong>CH</strong>) + sueltas (<strong>PZ</strong>); el sistema saca el total en piezas.</p>
         <button type="button" className="hoja-btn hoja-btn--primario" onClick={guardar} disabled={!pendientes || ocupado}>

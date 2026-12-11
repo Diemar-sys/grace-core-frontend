@@ -13,8 +13,9 @@ import { pedidoVivoService, urlHojas, type AvisoTanda, type CeldaGuardada, type 
 import BolilloVivo from './BolilloVivo';
 import { aplicarTanda, casillasDeTandas, llaveTanda, piezasDeCharolas } from './tandasBolillo';
 import useAvisoSinGuardar from '../hoja/useAvisoSinGuardar';
-import { agruparPorSeccion, altoDelMarco, aplicarCelda, charolasYPiezas, diaDelPedido, HORA_CIERRE, HORA_REABIERTO, hayQueAvisarAlSalir, pasoDeTecla, colorDe, nombreCorto, piezasDeTexto, piezasDelPan, vigentes } from './rejilla';
+import { type EstadoCelda, agruparPorSeccion, altoDelMarco, aplicarCelda, charolasYPiezas, diaDelPedido, HORA_CIERRE, HORA_REABIERTO, hayQueAvisarAlSalir, pasoDeTecla, colorDe, nombreCorto, piezasDeTexto, piezasDelPan, vigentes } from './rejilla';
 import { escucharRealtime } from './realtime';
+import { esFallaTransitoria } from '../../../compartido/utils/errorFrappe';
 import '../../../compartido/styles/global.css';
 import './PedidoVivo.css';
 
@@ -23,6 +24,10 @@ const AVISO_REABIERTO = `El pedido está REABIERTO y no se ha mandado. Si sales,
   + '\n\n¿Salir de todos modos?';
 const idCelda = (col: number, fila: number) => `pv-${col}-${fila}`;
 const LATIDO_MS = 10_000;
+// 11-dic: una celda que no llegó por RED (o 5xx) queda «pendiente» (ámbar) y se reintenta sola c/5 s y al volver el
+// socket; un 4xx (cerrado, cobrado) sigue en rojo. ponytail: en memoria: cerrar la pantalla la pierde (por eso avisa).
+const REINTENTO_MS = 5_000;
+const AVISO_PENDIENTES = 'Hay celdas SIN GUARDAR por falta de conexión (en ámbar). Si sales ahora, NO llegan al pedido.\n\n¿Salir de todos modos?';
 const callar = () => { /* la presencia es de cortesía: si un latido falla, el siguiente lo repone */ };
 
 interface Acciones {
@@ -33,7 +38,7 @@ interface Acciones {
 }
 interface FilaProps {
   pan: PanPedido; fila: number; destinos: string[]; editables: Set<string>; cerrado: boolean; precio: number;
-  piezas: Rejilla['piezas']; texto: Record<string, string>; estado: Record<string, 'guardando' | 'error'>;
+  piezas: Rejilla['piezas']; texto: Record<string, string>; estado: Record<string, EstadoCelda>;
   porCelda: Map<string, Presencia[]>; acciones: MutableRefObject<Acciones>;
   deTandas: Set<string>;                                               // 10-dic: bolillo = suma de tandas, no se teclea
 }
@@ -98,7 +103,7 @@ export default function PedidoVivo() {
   const [rejilla, setRejilla] = useState<Rejilla | null>(null);
   const [error, setError] = useState('');
   const [texto, setTexto] = useState<Record<string, string>>({});      // lo tecleado sin guardar
-  const [estado, setEstado] = useState<Record<string, 'guardando' | 'error'>>({});
+  const [estado, setEstado] = useState<Record<string, EstadoCelda>>({});
   const [presentes, setPresentes] = useState<Record<string, Presencia & { visto: number }>>({});
   const [ahora, setAhora] = useState(Date.now);
   const [enVivo, setEnVivo] = useState(false);
@@ -107,7 +112,7 @@ export default function PedidoVivo() {
   const foco = useRef('');                                             // celda donde estoy (`destino|item`)
   const [vista, setVista] = useState<'pedido' | 'bolillo'>('pedido');   // 10-dic: la pestaña BOLILLO
   const [textoBol, setTextoBol] = useState<Record<string, string>>({}); // charolas tecleadas sin guardar (`destino|tanda|item`)
-  const [estadoBol, setEstadoBol] = useState<Record<string, 'guardando' | 'error'>>({});
+  const [estadoBol, setEstadoBol] = useState<Record<string, EstadoCelda>>({});
 
   const cargar = useCallback(async () => {
     setError('');
@@ -142,6 +147,7 @@ export default function PedidoVivo() {
       alConectar: reconexion => {
         setEnVivo(true);
         pedidoVivoService.estoy(dia, foco.current).catch(callar);
+        if (reconexion) reintentar.current();                          // 11-dic: lo pendiente por red, ya
         if (reconexion) {                                              // hubo hueco: relee, sin tirar lo tecleado
           pedidoVivoService.abrir(dia).then(setRejilla, e => setError((e as Error).message));
         }
@@ -159,7 +165,26 @@ export default function PedidoVivo() {
   }, [dia]);
 
   // reabierto sin mandar: cerrar/recargar → cuadro del navegador (su texto); menú y «Salir» → confirm con el nuestro
-  useAvisoSinGuardar(hayQueAvisarAlSalir(rejilla), AVISO_REABIERTO);
+  // 11-dic: celdas pendientes por red: reintento c/5 s mientras haya; el socket al reconectar también lo dispara
+  const sinRed = Object.values(estado).filter(v => v === 'pendiente').length
+    + Object.values(estadoBol).filter(v => v === 'pendiente').length;
+  const reintentar = useRef(() => { /* se llena abajo, con el render vigente */ });
+  reintentar.current = () => {
+    for (const [k, v] of Object.entries(estado)) {
+      if (v === 'pendiente') { const [d, item] = k.split('|'); guardar(d, item); }
+    }
+    for (const [k, v] of Object.entries(estadoBol)) {
+      if (v === 'pendiente') { const [d, n, item] = k.split('|'); guardarTanda(d, Number(n), item); }
+    }
+  };
+  const hayPendientes = sinRed > 0;
+  useEffect(() => {
+    if (!hayPendientes) return;
+    const id = setInterval(() => reintentar.current(), REINTENTO_MS);
+    return () => clearInterval(id);
+  }, [hayPendientes]);
+
+  useAvisoSinGuardar(hayQueAvisarAlSalir(rejilla) || hayPendientes, hayPendientes ? AVISO_PENDIENTES : AVISO_REABIERTO);
 
   const { vivos, porCelda } = useMemo(() => vigentes(presentes, ahora), [presentes, ahora]);
 
@@ -218,6 +243,7 @@ export default function PedidoVivo() {
       setEstado(({ [k]: _, ...resto }) => resto);
       return true;
     } catch (e) {
+      if (esFallaTransitoria(e)) { setEstado(s => ({ ...s, [k]: 'pendiente' })); return false; }
       setEstado(s => ({ ...s, [k]: 'error' }));
       setError((e as Error).message);
       return false;
@@ -243,6 +269,7 @@ export default function PedidoVivo() {
       setEstadoBol(({ [k]: _, ...resto }) => resto);
       return true;
     } catch (e) {
+      if (esFallaTransitoria(e)) { setEstadoBol(s => ({ ...s, [k]: 'pendiente' })); return false; }
       setEstadoBol(s => ({ ...s, [k]: 'error' }));
       setError((e as Error).message);
       return false;
@@ -255,7 +282,7 @@ export default function PedidoVivo() {
     const pendientes = Object.keys(texto).map(k => k.split('|') as [string, string]);
     const tandas = Object.keys(textoBol).map(k => k.split('|')).map(([d, n, item]) => guardarTanda(d, Number(n), item));
     const guardadas = await Promise.all([...pendientes.map(([d, item]) => guardar(d, item)), ...tandas]);
-    if (guardadas.includes(false)) throw new Error('Hay celdas en rojo que no se guardaron. Corrígelas antes de mandar.');
+    if (guardadas.includes(false)) throw new Error('Hay celdas en rojo o en ámbar (sin conexión) que no se guardaron. Corrígelas o espera a que entren antes de mandar.');
     const r = await pedidoVivoService.guardarYEnviar(rejilla.fecha);
     setRejilla(g => g && { ...g, cerrado: true, enviado: true, cerrado_por: r.cerrado_por, puede_reabrir: g.puede_enviar });
   });
@@ -364,6 +391,11 @@ export default function PedidoVivo() {
           )}
         </section>
         {error && <div className="pv-error" onClick={() => setError('')}>{error}</div>}
+        {sinRed > 0 && (
+          <div className="pv-sin-red" role="alert">
+            ⚠ Sin conexión: {sinRed} {sinRed === 1 ? 'casilla' : 'casillas'} SIN GUARDAR (en ámbar). Se reintenta solo — no cierres esta pantalla.
+          </div>
+        )}
         {mandar.item && rejilla && (
           <ConfirmModal
             title={`Mandar el pedido del ${fechaCorta(rejilla.fecha)}`}
