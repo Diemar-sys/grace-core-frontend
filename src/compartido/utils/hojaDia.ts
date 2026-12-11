@@ -212,6 +212,21 @@ export function totalesPorDepartamento(renglones: RenglonHoja[], captura: Record
     .map(({ bruto, ...t }) => ({ ...t, importe: centavos(bruto) }));
 }
 
+/** Lo que trae `pedido_celda` por socket (pedido en vivo) y le importa a la Hoja. */
+export interface CeldaPedidoVivo { clave_destino?: string; item_code: string; piezas: number }
+
+/** 11-dic: una celda del pedido en vivo sobre la Hoja abierta: copia SOLO `pedido` de ese pan (ENVIADO,
+ *  merma y totales no dependen de él). Otro destino → la misma hoja. Un pan que la Hoja no trae → null:
+ *  que se relea completa. O(n) sobre los panes del destino. */
+export function conPedidoVivo(hoja: Hoja, celda: CeldaPedidoVivo): Hoja | null {
+  if (!hoja.clave_destino || celda.clave_destino !== hoja.clave_destino) return hoja;
+  const i = hoja.renglones.findIndex(r => r.item_code === celda.item_code);
+  if (i < 0) return null;
+  const renglones = hoja.renglones.slice();
+  renglones[i] = { ...renglones[i], pedido: celda.piezas };
+  return { ...hoja, renglones };
+}
+
 /** 29-oct: de una hoja releída copia SOLO lo que el destino anotó (LLEGÓ); ENVIADO, merma y
  *  totales se quedan como estaban en pantalla. O(n) con un Map por item_code. */
 export function conLlegadas(actual: Hoja, fresca: Hoja): Hoja {

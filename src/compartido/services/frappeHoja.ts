@@ -27,6 +27,8 @@ export interface PanParaAgregar { item_code: string; item_name: string }
 
 export interface Hoja {
   destino: string; camioneta: boolean; renglones: RenglonHoja[]; etapa: EtapaCamioneta;
+  /** 11-dic: socket del PEDIDO en vivo: namespace del sitio y la clave con que `pedido_celda` nombra a este destino */
+  sitio?: string; clave_destino?: string;
   total: number; comision: number; se_debe: number; factura: Factura | null;
   /** Vendió menos que su sueldo (10% + $200): la comisión se topó a lo vendido y esto
    *  es lo que la panadería le debe al repartidor (excepción 23-sep). */
@@ -63,6 +65,8 @@ export interface BolilloDia {
   destinos: DestinoBolillo[];
   /** La bolsa común (bloque CAMIONETA del Excel) y las camionetas que salen; null si no hay */
   camionetas: { tandas: Tanda[]; salen: CamionetaBolillo[] } | null;
+  /** 11-dic: namespace del socket: una tanda guardada en el pedido en vivo relee esta vista */
+  sitio?: string;
 }
 export interface CeldaPorGuardar { destino: string; tanda: number; item_code: string; salio: number }
 export interface CamionetaPorGuardar { destino: string; item_code: string; cantidad: number }

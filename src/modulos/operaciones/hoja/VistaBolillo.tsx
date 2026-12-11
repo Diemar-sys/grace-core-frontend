@@ -6,6 +6,7 @@
 // lo calcula el servidor (Σ salió; 14-oct: todo en piezas); aquí solo se teclean cantidades.
 // Spec: gestion_panaderia/docs/superpowers/specs/2026-10-08-bolillo-tandas-design.md
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { escucharRealtime } from '../pedido-vivo/realtime';
 import ModalError from '../../../compartido/components/modals/ModalError';
 import useBorradorLocal from '../../../compartido/hooks/useBorradorLocal';
 import { hojaService, type BolilloDia, type ItemBolillo, type Tanda } from '../../../compartido/services/frappeHoja';
@@ -126,6 +127,25 @@ export default function VistaBolillo({ fecha, destino }: { fecha: string; destin
       .catch((e: any) => { if (folio.current === f) setError(e?.message || 'No se pudo leer el bolillo'); });
   }, [fecha]);
 
+  // 11-dic (fase 2): una tanda guardada en el pedido en vivo (`pedido_tanda`) cambia el PEDIDO de esta vista al
+  // instante: se relee el día (una petición, sin «Cargando»). Lo tecleado vive en el borrador: no se pisa.
+  // ponytail: relee por tanda; si Luis teclea muy rápido y estorba, juntar avisos de ~1 s.
+  const sitio = dia?.sitio;
+  useEffect(() => {
+    if (!sitio) return;
+    const releer = () => {
+      const f = ++folio.current;
+      hojaService.vistaBolillo(fecha).then(d => { if (folio.current === f) setDia(d); }).catch(() => { /* el siguiente aviso relee */ });
+    };
+    return escucharRealtime(sitio, {
+      alEvento: (evento, datos) => {
+        if (evento === 'pedido_tanda' && (datos as { fecha?: string })?.fecha === fecha) releer();
+      },
+      alConectar: reconexion => { if (reconexion) releer(); },
+      alCaer: () => { /* reconecta solo cada 3 s */ },
+    });
+  }, [sitio, fecha]);
+
   const teclear = (k: string, v: string) => setBorrador(b => ({ ...b, [fecha]: { ...(b[fecha] ?? {}), [k]: v } }));
   // una parte (charolas o sueltas) sobre lo VIGENTE del borrador: el total lo saca teclearParte
   const teclearDe = (k: string, guardado: number, porCharola: number) => (parte: keyof Partes, v: string) =>
@@ -144,7 +164,9 @@ export default function VistaBolillo({ fecha, destino }: { fecha: string; destin
     if (!pendientes) return;
     setOcupado(true);
     try {
-      setDia(await hojaService.guardarBolillo(fecha, cambios.tandas, cambios.camionetas));
+      const d = await hojaService.guardarBolillo(fecha, cambios.tandas, cambios.camionetas);
+      ++folio.current;                    // una relectura del socket que salió antes no pinta encima de lo guardado
+      setDia(d);
       // ya está en el servidor; lo tecleado de OTROS destinos se queda
       setBorrador(b => ({ ...b, [fecha]: sinDestino(b[fecha] ?? {}, destino) }));
     } catch (e: any) { setError(e?.message || 'No se guardó el bolillo'); }

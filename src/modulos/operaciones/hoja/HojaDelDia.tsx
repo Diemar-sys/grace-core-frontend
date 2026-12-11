@@ -17,9 +17,10 @@ import { hojaService, type DestinoDia, type Hoja } from '../../../compartido/ser
 import useBorradorLocal from '../../../compartido/hooks/useBorradorLocal';
 import useAvisoSinGuardar, { haySinGuardar } from './useAvisoSinGuardar';
 import {
-  ajustesALoQueLlego, bloquesDeHoja, cambiosEnviado, cambiosPaso3, cantidad, columnasDeHoja, conDescuento, conLlegadas, conTecleado, estadoEnviado, rondaPorGuardar, sinTecleado, ticketDeHoja, totalCapturado, totalesPorDepartamento,
-  type BorradorHoja, type CampoHoja,
+  ajustesALoQueLlego, bloquesDeHoja, cambiosEnviado, cambiosPaso3, cantidad, columnasDeHoja, conDescuento, conLlegadas, conPedidoVivo, conTecleado, estadoEnviado, rondaPorGuardar, sinTecleado, ticketDeHoja, totalCapturado, totalesPorDepartamento,
+  type BorradorHoja, type CampoHoja, type CeldaPedidoVivo,
 } from '../../../compartido/utils/hojaDia';
+import { escucharRealtime } from '../pedido-vivo/realtime';
 import { COMISION_FIJA } from '../../../compartido/utils/liquidacion';
 import { numero, pesos } from '../../../compartido/utils/formato';
 import { coincidePan, normalizarBusqueda } from '../../../compartido/utils/buscarPan';
@@ -118,6 +119,32 @@ export default function HojaDelDia() {
     }, RELEER_LLEGO_MS);
     return () => clearInterval(id);
   }, [destinoConLlegada, fecha]);
+
+  // 11-dic (fase 2): lo que se teclea en el pedido en vivo aparece en la columna PEDIDO al instante, por el
+  // mismo socket de la rejilla. Solo cambia `pedido` (lo tecleado vive en el borrador, no se pisa). Un pan que
+  // la Hoja no trae, o un hueco en el socket (reconexión), relee el destino completo.
+  // El updater de setHoja puede correr después (React 18 agrupa): la decisión de releer se toma con la hoja
+  // de ESTE render (ref); el cambio se aplica con updater para no perder dos celdas que llegan juntas.
+  const abrirRef = useRef(abrir);
+  abrirRef.current = abrir;
+  const hojaRef = useRef(hoja);
+  hojaRef.current = hoja;
+  const sitio = hoja?.sitio, destinoVivo = hoja?.destino;
+  useEffect(() => {
+    if (!sitio || !destinoVivo) return;
+    return escucharRealtime(sitio, {
+      alEvento: (evento, datos) => {
+        if (evento !== 'pedido_celda' || (datos as { fecha?: string })?.fecha !== fecha) return;
+        const celda = datos as CeldaPedidoVivo;
+        const h = hojaRef.current;
+        if (!h || h.destino !== destinoVivo) return;
+        if (conPedidoVivo(h, celda) === null) { abrirRef.current(destinoVivo); return; }
+        setHoja(cur => (cur && cur.destino === destinoVivo ? conPedidoVivo(cur, celda) ?? cur : cur));
+      },
+      alConectar: reconexion => { if (reconexion) abrirRef.current(destinoVivo); },
+      alCaer: () => { /* ponytail: reconecta solo cada 3 s; al volver relee */ },
+    });
+  }, [sitio, destinoVivo, fecha]);
 
   const cambiarModo = (m: 'captura' | 'bolillo') => {
     setModo(m);

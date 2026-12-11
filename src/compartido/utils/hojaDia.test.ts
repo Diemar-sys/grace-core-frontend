@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { bloquesDeHoja, cambiosEnviado, columnasDeHoja, conDescuento, totalCapturado } from './hojaDia';
-import type { RenglonHoja } from '../services/frappeHoja';
+import { bloquesDeHoja, cambiosEnviado, columnasDeHoja, conDescuento, conPedidoVivo, totalCapturado } from './hojaDia';
+import type { Hoja, RenglonHoja } from '../services/frappeHoja';
 
 const r = (item_code: string, categoria: string, enviado: number, precio: number): RenglonHoja => ({
   item_code, producto: item_code, departamento: 'PAN DULCE', categoria, impuesto: 'ieps',
@@ -221,5 +221,35 @@ describe('ajustesALoQueLlego (05-nov: LLEGÓ → ENVIADO)', () => {
   });
   it('llegó 0 también se ajusta (no es «no anotó»)', () => {
     expect(ajustesALoQueLlego([conLlego({ item_code: 'A', enviado: 5, llego: 0 })], {})).toEqual([{ item_code: 'A', llego: 0 }]);
+  });
+});
+
+describe('conPedidoVivo — el PEDIDO cambia en la Hoja por socket (11-dic)', () => {
+  const hoja = (): Hoja => ({
+    destino: 'P.BOSQUE', clave_destino: 'PBOSQUE', camioneta: false, etapa: '', total: 50, comision: 0, se_debe: 50,
+    factura: null, a_favor: 0, renglones: [r('A', 'PAN MANTECA', 2, 10), r('B', 'PAN MANTECA', 3, 10)],
+  } as Hoja);
+
+  it('copia solo el pedido de ese pan; enviado, importe y totales intactos', () => {
+    const h = hoja();
+    const n = conPedidoVivo(h, { clave_destino: 'PBOSQUE', item_code: 'B', piezas: 12 })!;
+    expect(n.renglones[1]).toEqual({ ...h.renglones[1], pedido: 12 });
+    expect(n.renglones[0]).toBe(h.renglones[0]);
+    expect(n.total).toBe(50);
+    expect(h.renglones[1].pedido).toBe(3);                 // no muta la de pantalla
+  });
+
+  it('otro destino no toca nada', () => {
+    const h = hoja();
+    expect(conPedidoVivo(h, { clave_destino: 'DELI', item_code: 'B', piezas: 12 })).toBe(h);
+  });
+
+  it('sin clave (servidor viejo) no toca nada', () => {
+    const h = { ...hoja(), clave_destino: undefined };
+    expect(conPedidoVivo(h, { item_code: 'B', piezas: 12 })).toBe(h);
+  });
+
+  it('pan que la Hoja no trae → null (releer completa)', () => {
+    expect(conPedidoVivo(hoja(), { clave_destino: 'PBOSQUE', item_code: 'NUEVO', piezas: 5 })).toBeNull();
   });
 });
