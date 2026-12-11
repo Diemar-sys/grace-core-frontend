@@ -194,11 +194,12 @@ export default function MiCuenta() {
     const releer = () => clienteService.miPedido(dia).then(r => { if (diaPedido.current === dia) setDetalle(r); })
       .catch(() => { /* ponytail: sin red, el minuto o la reconexión lo vuelven a pedir */ });
     return escucharRealtime(sitio, {
-      alEvento: (evento, datos) => { if (evento === 'mi_pedido_cambio' && (datos as { fecha?: string })?.fecha === dia) releer(); },
+      // también el renglón del día de arriba («Se mandó (pz)»): si no, dice 0 con el detalle ya lleno
+      alEvento: (evento, datos) => { if (evento === 'mi_pedido_cambio' && (datos as { fecha?: string })?.fecha === dia) { releer(); cargar(); } },
       alConectar: reconexion => { if (reconexion) releer(); },
       alCaer: () => { /* reconecta solo cada 3 s */ },
     });
-  }, [sitio, dia]);
+  }, [sitio, dia, cargar]);
 
   // 09-nov (Diemar): lo tecleado en «Te llegó» se respalda en IndexedDB (por usuario y día) mientras
   // el día siga abierto: cerrar la pestaña o quedarse sin luz ya no lo tira. Guardar lo borra.

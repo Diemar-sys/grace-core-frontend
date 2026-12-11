@@ -88,7 +88,7 @@ Tests: `Panel.rutas.test.js`, `Recuperar.render.test.tsx`.
 |---|---|
 | `frappeCliente.ts` | `cliente_api`: miCuenta, miPedido, miFactura, confirmarLlegada. `DetallePedido.sitio` (socket). |
 | `MiCuenta.css` | Estilos de esta pantalla. |
-| `MiCuenta.tsx` | `/mi-cuenta` — portal del cliente: Resumen (debes, facturado, pagado, surtido, antigüedad), Facturas con «Ver» detalle, Pedidos con «Ver pan» (abajo: por departamento y TOTAL del servidor), Envíos agrupados por folio con «Ver» (`enviosAgrupados`). DELI/P.REAL: botón «Pedido en vivo». Lo único que escribe: «Te llegó» mientras Luis no cierre el día; lo tecleado se respalda en IndexedDB (`useBorradorLocal`, por usuario y día) y se borra al guardar. Fase 3: el día abierto se relee al instante con el aviso `mi_pedido_cambio` del socket (el minuto queda de respaldo). |
+| `MiCuenta.tsx` | `/mi-cuenta` — portal del cliente: Resumen (debes, facturado, pagado, surtido, antigüedad), Facturas con «Ver» detalle, Pedidos con «Ver pan» (abajo: por departamento y TOTAL del servidor), Envíos agrupados por folio con «Ver» (`enviosAgrupados`). DELI/P.REAL: botón «Pedido en vivo». Lo único que escribe: «Te llegó» mientras Luis no cierre el día; lo tecleado se respalda en IndexedDB (`useBorradorLocal`, por usuario y día) y se borra al guardar. Fase 3: el día abierto se relee al instante con el aviso `mi_pedido_cambio` del socket (el minuto queda de respaldo), también el renglón del día de arriba. |
 
 Tests: `frappeCliente.miFactura.test.ts`, `MiCuenta.render.test.tsx`.
 

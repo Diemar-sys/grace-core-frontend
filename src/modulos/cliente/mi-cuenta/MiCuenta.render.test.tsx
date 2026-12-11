@@ -221,12 +221,14 @@ describe('Mi cuenta (cliente)', () => {
     await screen.findByRole('table', { name: 'Pedido del 2026-10-15' });
     await waitFor(() => expect(socket.oyentes).not.toBeNull());
     expect(socket.sitio).toBe('bakedata.local');
-    const antes = s.miPedido.mock.calls.length;
+    const antes = s.miPedido.mock.calls.length, resumen = s.miCuenta.mock.calls.length;
     act(() => socket.oyentes.alEvento('mi_pedido_cambio', { fecha: '2026-10-14' }));
     expect(s.miPedido.mock.calls.length).toBe(antes);                        // otro día: nada
+    expect(s.miCuenta.mock.calls.length).toBe(resumen);
     s.miPedido.mockResolvedValue({ ...dia([pan('1001', 'CONCHA', 60, 55)], true), sitio: 'bakedata.local' });
     act(() => socket.oyentes.alEvento('mi_pedido_cambio', { fecha: '2026-10-15' }));
     await waitFor(() => expect(s.miPedido).toHaveBeenCalledTimes(antes + 1));
+    expect(s.miCuenta).toHaveBeenCalledTimes(resumen + 1);                   // y el renglón del día de arriba
     await screen.findByText('55');
   });
 
