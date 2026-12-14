@@ -14,7 +14,7 @@ import BolilloVivo from './BolilloVivo';
 import { aplicarTanda, casillasDeTandas, llaveTanda, piezasDeCharolas } from './tandasBolillo';
 import useAvisoSinGuardar from '../hoja/useAvisoSinGuardar';
 import useBorradorLocal from '../../../compartido/hooks/useBorradorLocal';
-import { type EstadoCelda, type Respaldo, cambioMientrasTanto, respaldoDePendientes, agruparPorSeccion, altoDelMarco, aplicarCelda, charolasYPiezas, diaDelPedido, HORA_CIERRE, HORA_REABIERTO, hayQueAvisarAlSalir, pasoDeTecla, colorDe, nombreCorto, piezasDeTexto, piezasDelPan, vigentes } from './rejilla';
+import { type EstadoCelda, type Respaldo, cambioMientrasTanto, respaldoDePendientes, agruparPorSeccion, altoDelMarco, aplicarCelda, charolasYPiezas, diaDelPedido, HORA_CIERRE, HORA_REABIERTO, hayQueAvisarAlSalir, pasoDeTecla, puedeMandar, textoEstado, colorDe, nombreCorto, piezasDeTexto, piezasDelPan, vigentes } from './rejilla';
 import { escucharRealtime } from './realtime';
 import { esFallaTransitoria } from '../../../compartido/utils/errorFrappe';
 import '../../../compartido/styles/global.css';
@@ -138,11 +138,10 @@ export default function PedidoVivo() {
         if (d?.fecha !== dia) return;                                  // otro día abierto en otra pantalla
         if (evento === 'pedido_celda') setRejilla(g => g && aplicarCelda(g, datos as CeldaGuardada));
         if (evento === 'pedido_tanda') setRejilla(g => g?.bolillo ? { ...g, bolillo: aplicarTanda(g.bolillo, datos as AvisoTanda) } : g);
-        if (evento === 'pedido_cerrado') {
-          const { cerrado_por } = datos as { cerrado_por: string };
-          setRejilla(g => g && { ...g, cerrado: true, enviado: true, cerrado_por, puede_reabrir: g.puede_enviar });
+        // mandado, cerrado o reabierto: relee (quién, a qué hora, si se cierra o no lo decide el servidor)
+        if (evento === 'pedido_mandado' || evento === 'pedido_cerrado' || evento === 'pedido_reabierto') {
+          pedidoVivoService.abrir(dia).then(setRejilla, e => setError((e as Error).message));
         }
-        if (evento === 'pedido_reabierto') pedidoVivoService.abrir(dia).then(setRejilla, e => setError((e as Error).message));
         if (evento === 'pedido_presencia') {
           const p = datos as Presencia;
           if (p.usuario !== yo) setPresentes(s => ({ ...s, [p.usuario]: { ...p, visto: Date.now() } }));
@@ -334,8 +333,8 @@ export default function PedidoVivo() {
     const tandas = Object.keys(textoBol).map(k => k.split('|')).map(([d, n, item]) => guardarTanda(d, Number(n), item));
     const guardadas = await Promise.all([...pendientes.map(([d, item]) => guardar(d, item)), ...tandas]);
     if (guardadas.includes(false)) throw new Error('Hay celdas en rojo o en ámbar (sin conexión) que no se guardaron. Corrígelas o espera a que entren antes de mandar.');
-    const r = await pedidoVivoService.guardarYEnviar(rejilla.fecha);
-    setRejilla(g => g && { ...g, cerrado: true, enviado: true, cerrado_por: r.cerrado_por, puede_reabrir: g.puede_enviar });
+    await pedidoVivoService.guardarYEnviar(rejilla.fecha);
+    await cargar();
   });
 
   const reabrir = useConfirmModal<boolean>(async () => {
@@ -380,8 +379,10 @@ export default function PedidoVivo() {
           </div>
           <div className="pv-acciones">
             {rejilla && <span className="pv-total"><small>Total</small> {pesos(total)}</span>}
-            {rejilla?.puede_enviar && rejilla.pedido && !rejilla.enviado && (
-              <button type="button" className="pv-enviar" onClick={() => mandar.open(true)}>Guardar y enviar</button>
+            {puedeMandar(rejilla) && (
+              <button type="button" className="pv-enviar" onClick={() => mandar.open(true)}>
+                {rejilla?.enviado ? 'Mandar corrección' : 'Guardar y enviar'}
+              </button>
             )}
             {rejilla?.puede_enviar && rejilla.enviado && (
               <a className="pv-imprimir" href={urlHojas(rejilla.fecha)} target="_blank" rel="noreferrer">Imprimir hojas</a>
@@ -401,10 +402,9 @@ export default function PedidoVivo() {
             <div className="pv-campo">
               <span className="pv-etq">Estado</span>
               <div className="pv-fila">
-                <span className={'pv-pildora' + (rejilla.reabierto && !rejilla.cerrado ? ' reabierto' : rejilla.cerrado ? ' cerrado' : '')}>
-                  {rejilla.enviado ? `Mandado · ${rejilla.cerrado_por}` : rejilla.cerrado ? (rejilla.reabierto ? 'Cerrado' : `Cerrado (${HORA_CIERRE})`)
-                    : rejilla.reabierto ? 'Reabierto · falta Guardar y enviar'
-                    : rejilla.pedido ? 'Abierto' : 'Sin capturar'}
+                <span className={'pv-pildora' + (rejilla.cerrado ? ' cerrado'
+                  : rejilla.reabierto || (rejilla.enviado && rejilla.pendiente) ? ' reabierto' : '')}>
+                  {textoEstado(rejilla)}
                 </span>
                 <span className={'pv-pildora' + (enVivo ? '' : ' caido')}
                   title={enVivo ? 'Lo que guardan los demás aparece solo' : 'Sin conexión en vivo: reintentando'}>
@@ -452,7 +452,9 @@ export default function PedidoVivo() {
             title={`Mandar el pedido del ${fechaCorta(rejilla.fecha)}`}
             description={rejilla.reabierto
               ? <>Se cierra otra vez y el PDF sale por Telegram marcado <strong>CORREGIDO</strong>.</>
-              : <>Se cierra: nadie podrá moverlo y el PDF sale por Telegram al panadero.</>}
+              : rejilla.enviado
+                ? <>El PDF sale otra vez por Telegram marcado <strong>CORREGIDO</strong>. Se sigue corrigiendo hasta las {HORA_CIERRE}.</>
+                : <>El PDF sale por Telegram al panadero. Se sigue corrigiendo hasta las {HORA_CIERRE}: a esa hora se cierra solo y, si cambió algo, se manda otra vez.</>}
             subdescription={`Total ${pesos(total)}. Si Telegram falla, el pedido sigue abierto y se puede volver a intentar.`}
             confirmLabel="Guardar y enviar"
             loadingLabel="Mandando…"

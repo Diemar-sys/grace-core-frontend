@@ -22,7 +22,7 @@ vi.mock('../../../compartido/db/borradorLocal', () => ({
 
 const rejilla = (extra: Partial<Rejilla> = {}): Rejilla => ({
   fecha: '2026-12-01', pedido: 'PED-1', cerrado: false, editables: ['DELI'], sitio: 's', yo: 'luis',
-  enviado: false, cerrado_por: null, puede_enviar: true, reabierto: false, puede_reabrir: false, grupos: { CLIENTES: ['DELI'] }, destinos: ['DELI'],
+  enviado: false, enviado_por: null, enviado_a: null, pendiente: false, puede_enviar: true, reabierto: false, puede_reabrir: false, grupos: { CLIENTES: ['DELI'] }, destinos: ['DELI'],
   panes: [{ item_code: '1001', producto: 'MANTECADA', seccion: 'MANTECA', orden: 1 }],
   piezas: { DELI: {} }, precios: { DELI: { '1001': 10 } }, totales: { DELI: 0 }, ...extra,
 });
@@ -89,16 +89,33 @@ describe('PedidoVivo — Guardar y enviar', () => {
       orden.push('celda');
       return { fecha: '2026-12-01', destino: 'DELI', item_code: '1001', piezas: 7, total: 70, pedido: 'PED-1', usuario: 'luis' };
     });
-    s.guardarYEnviar.mockImplementation(async () => { orden.push('enviar'); return { cerrado_por: 'LUIS' }; });
+    s.guardarYEnviar.mockImplementation(async () => { orden.push('enviar'); return { enviado_por: 'LUIS' }; });
+    s.abrir.mockResolvedValueOnce(rejilla())                               // después de mandar, relee del servidor
+      .mockResolvedValue(rejilla({ pedido: 'PED-1', enviado: true, enviado_por: 'LUIS', enviado_a: '7:12' }));
     render(<PedidoVivo />);
     await teclear('7');
     await mandar();
-    await screen.findByText('Mandado · LUIS');
+    await screen.findByText('Mandado 7:12 · LUIS · se corrige hasta las 9:00');
     expect(orden).toEqual(['celda', 'enviar']);
     expect(screen.queryByText('← Mi cuenta')).toBeNull();                 // Luis/Diemar tienen su menú
     expect(s.guardarCelda).toHaveBeenCalledWith('2026-12-01', 'DELI', '1001', 7);
-    expect(screen.queryByText('Guardar y enviar')).toBeNull();
-    expect(screen.queryByLabelText('MANTECADA DELI')).toBeNull();          // cerrado: ya no se edita
+    expect(screen.queryByText('Guardar y enviar')).toBeNull();             // sin cambios: nada que mandar
+    expect(screen.queryByText('Mandar corrección')).toBeNull();
+    expect(screen.getByLabelText('MANTECADA DELI')).toBeInTheDocument();  // 14-dic: mandado NO es cerrado
+  });
+
+  it('mandado y antes de las 9: corregir una celda trae «Mandar corrección», y el aviso dice CORREGIDO', async () => {
+    s.abrir.mockResolvedValue(rejilla({ pedido: 'PED-1', enviado: true, enviado_por: 'LUIS', enviado_a: '7:12' }));
+    s.guardarCelda.mockResolvedValue({ fecha: '2026-12-01', destino: 'DELI', item_code: '1001', piezas: 9, total: 90, pedido: 'PED-1', usuario: 'luis' });
+    render(<PedidoVivo />);
+    await screen.findByText('Mandado 7:12 · LUIS · se corrige hasta las 9:00');
+    expect(screen.queryByText('Mandar corrección')).toBeNull();
+    await teclear('9');
+    fireEvent.blur(screen.getByLabelText('MANTECADA DELI'));               // al salir de la celda se guarda
+    await waitFor(() => expect(s.guardarCelda).toHaveBeenCalledWith('2026-12-01', 'DELI', '1001', 9));
+    fireEvent.click(await screen.findByText('Mandar corrección'));
+    await screen.findByText(/sale otra vez por Telegram marcado/);
+    expect(screen.getByText('Mandado 7:12 · LUIS · con cambios SIN MANDAR')).toBeInTheDocument();
   });
 
   it('con una celda en rojo NO manda y lo dice', async () => {
@@ -125,9 +142,9 @@ describe('PedidoVivo — Guardar y enviar', () => {
     expect(screen.queryByText('Guardar y enviar')).toBeNull();
     expect(screen.getByText('← Mi cuenta')).toHaveAttribute('href', '/mi-cuenta');   // el cliente no tiene otro regreso
     unmount();
-    s.abrir.mockResolvedValue(rejilla({ enviado: true, cerrado: true, cerrado_por: 'DIEGO' }));
+    s.abrir.mockResolvedValue(rejilla({ enviado: true, cerrado: true, enviado_por: 'DIEGO', enviado_a: '7:12' }));
     render(<PedidoVivo />);
-    await waitFor(() => expect(screen.getByText('Mandado · DIEGO')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Cerrado · mandado 7:12 · DIEGO')).toBeInTheDocument());
     expect(screen.queryByText('Guardar y enviar')).toBeNull();
   });
 });
@@ -140,8 +157,8 @@ describe('PedidoVivo — Reabrir (01-dic)', () => {
   };
 
   it('mandado y antes de las 7: Reabrir → servidor → relee; queda «Reabierto» y salir pregunta', async () => {
-    s.abrir.mockResolvedValueOnce(rejilla({ enviado: true, cerrado: true, cerrado_por: 'LUIS', puede_reabrir: true }))
-      .mockResolvedValue(rejilla({ reabierto: true }));
+    s.abrir.mockResolvedValueOnce(rejilla({ enviado: true, cerrado: true, enviado_por: 'LUIS', puede_reabrir: true }))
+      .mockResolvedValue(rejilla({ reabierto: true, pendiente: true }));
     s.reabrir.mockResolvedValue(undefined);
     render(<PedidoVivo />);
     fireEvent.click(await screen.findByText('Reabrir'));
@@ -153,7 +170,7 @@ describe('PedidoVivo — Reabrir (01-dic)', () => {
   });
 
   it('reabierto: el menú pregunta con NUESTRO texto; Cancelar no navega, Aceptar sí', async () => {
-    s.abrir.mockResolvedValue(rejilla({ reabierto: true }));
+    s.abrir.mockResolvedValue(rejilla({ reabierto: true, pendiente: true }));
     render(<PedidoVivo />);
     await screen.findByText('Reabierto · falta Guardar y enviar');
     const menu = document.createElement('a');
@@ -168,13 +185,14 @@ describe('PedidoVivo — Reabrir (01-dic)', () => {
   });
 
   it('reabierto y vuelto a mandar: ya no pregunta al salir', async () => {
-    s.abrir.mockResolvedValue(rejilla({ reabierto: true }));
-    s.guardarYEnviar.mockResolvedValue({ cerrado_por: 'LUIS' });
+    s.abrir.mockResolvedValueOnce(rejilla({ reabierto: true, pendiente: true }))
+      .mockResolvedValue(rejilla({ enviado: true, cerrado: true, enviado_por: 'LUIS', enviado_a: '9:10', puede_reabrir: true }));
+    s.guardarYEnviar.mockResolvedValue({ enviado_por: 'LUIS' });
     render(<PedidoVivo />);
     await screen.findByText('Reabierto · falta Guardar y enviar');
     expect(salir()).toBe(true);
     await mandar();
-    await screen.findByText('Mandado · LUIS');
+    await screen.findByText('Cerrado · mandado 9:10 · LUIS');
     // waitFor: el listener se quita en el cleanup del useEffect (después del pintado); con la suite cargada
     // findByText llegaba antes y el test tronaba al azar (preflight 04-dic).
     await waitFor(() => expect(salir()).toBe(false));
@@ -182,9 +200,9 @@ describe('PedidoVivo — Reabrir (01-dic)', () => {
   });
 
   it('sin permiso de reabrir (DELI, o ya son las 7): no hay botón', async () => {
-    s.abrir.mockResolvedValue(rejilla({ enviado: true, cerrado: true, cerrado_por: 'LUIS', puede_reabrir: false }));
+    s.abrir.mockResolvedValue(rejilla({ enviado: true, cerrado: true, enviado_por: 'LUIS', enviado_a: '7:12', puede_reabrir: false }));
     render(<PedidoVivo />);
-    await screen.findByText('Mandado · LUIS');
+    await screen.findByText('Cerrado · mandado 7:12 · LUIS');
     expect(screen.queryByText('Reabrir')).toBeNull();
   });
 });
@@ -238,7 +256,7 @@ describe('PedidoVivo — flechas como en Excel (01-dic)', () => {
 
 describe('PedidoVivo — Imprimir hojas (01-dic)', () => {
   it('ya mandado y quien manda: liga al PDF del día, en otra pestaña', async () => {
-    s.abrir.mockResolvedValue(rejilla({ enviado: true, cerrado: true, cerrado_por: 'LUIS' }));
+    s.abrir.mockResolvedValue(rejilla({ enviado: true, enviado_por: 'LUIS', enviado_a: '7:12' }));   // mandado, aún abierto
     render(<PedidoVivo />);
     const liga = await screen.findByText('Imprimir hojas');
     expect(liga).toHaveAttribute('href', '/hojas?fecha=2026-12-01');
@@ -249,9 +267,9 @@ describe('PedidoVivo — Imprimir hojas (01-dic)', () => {
     await screen.findByLabelText('MANTECADA DELI');
     expect(screen.queryByText('Imprimir hojas')).toBeNull();
     unmount();
-    s.abrir.mockResolvedValue(rejilla({ enviado: true, cerrado: true, cerrado_por: 'LUIS', puede_enviar: false }));
+    s.abrir.mockResolvedValue(rejilla({ enviado: true, cerrado: true, enviado_por: 'LUIS', enviado_a: '7:12', puede_enviar: false }));
     render(<PedidoVivo />);
-    await screen.findByText('Mandado · LUIS');
+    await screen.findByText('Cerrado · mandado 7:12 · LUIS');
     expect(screen.queryByText('Imprimir hojas')).toBeNull();
   });
 });

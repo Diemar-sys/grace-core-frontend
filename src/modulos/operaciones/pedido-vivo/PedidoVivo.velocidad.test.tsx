@@ -24,7 +24,7 @@ const panes = Array.from({ length: PANES }, (_, i) => ({ item_code: String(1001 
 const precios = Object.fromEntries(DESTINOS.map(d => [d, Object.fromEntries(panes.map(p => [p.item_code, 14]))]));
 const rejilla: Rejilla = {
   fecha: '2026-12-02', pedido: 'PED-1', cerrado: false, editables: DESTINOS, sitio: 's', yo: 'diemar', enviado: false,
-  cerrado_por: null, puede_enviar: true, reabierto: false, puede_reabrir: false, grupos: { TODOS: DESTINOS }, destinos: DESTINOS, panes,
+  enviado_por: null, enviado_a: null, pendiente: false, puede_enviar: true, reabierto: false, puede_reabrir: false, grupos: { TODOS: DESTINOS }, destinos: DESTINOS, panes,
   piezas: Object.fromEntries(DESTINOS.map(d => [d, {}])), precios, totales: Object.fromEntries(DESTINOS.map(d => [d, 0])),
 };
 

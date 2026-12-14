@@ -11,7 +11,10 @@ export interface PanPedido {
 export interface Rejilla {
   fecha: string; pedido: string | null; cerrado: boolean; editables: string[];
   sitio: string; yo: string;
-  enviado: boolean; cerrado_por: string | null; puede_enviar: boolean;   // «Guardar y enviar» (fase 3)
+  // 14-dic: mandar ≠ cerrar. `enviado` = ya salió a Telegram (se sigue corrigiendo hasta las 9); `cerrado` = ya no se mueve;
+  // `pendiente` = cambió algo desde el último envío (a las 9 se reenvía solo).
+  enviado: boolean; enviado_por: string | null; enviado_a: string | null; pendiente: boolean;
+  puede_enviar: boolean;                                                // «Guardar y enviar» (fase 3)
   reabierto: boolean; puede_reabrir: boolean;                           // corregir lo mandado, hasta HORA_REABIERTO (01-dic)
   grupos: Record<string, string[]>; destinos: string[]; panes: PanPedido[];
   etiquetas?: Record<string, string>;                                   // MILA se enseña «MILAGRO» (04-dic)
@@ -66,14 +69,14 @@ class FrappePedidoVivoService extends FrappeBase {
     return r.message;
   }
 
-  /** Cierra el pedido y manda el PDF por Telegram. Si Telegram falla, el servidor lo deja ABIERTO y truena. */
-  async guardarYEnviar(fecha: string): Promise<{ cerrado_por: string }> {
+  /** Manda el PDF por Telegram; antes de las 9 NO cierra (ya pasadas, reabierto, sí). Si Telegram falla, truena sin anotar nada. */
+  async guardarYEnviar(fecha: string): Promise<{ enviado_por: string }> {
     const r = await this._fetch(`${RUTA}.guardar_y_enviar`, { method: 'POST', body: JSON.stringify({ fecha }) });
     if (!r) throw new Error('Sin conexión con el servidor.');
     return r.message;
   }
 
-  /** Reabre lo ya mandado para corregirlo. Se vuelve a cerrar con «Guardar y enviar» (PDF «CORREGIDO»). */
+  /** Reabre lo ya cerrado para corregirlo. Se vuelve a cerrar con «Guardar y enviar» (PDF «CORREGIDO»). */
   async reabrir(fecha: string): Promise<void> {
     const r = await this._fetch(`${RUTA}.reabrir`, { method: 'POST', body: JSON.stringify({ fecha }) });
     if (!r) throw new Error('Sin conexión con el servidor.');

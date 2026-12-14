@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cambioMientrasTanto, respaldoDePendientes, agruparPorSeccion, altoDelMarco, ALTO_MINIMO, diaDelPedido, hayQueAvisarAlSalir, aplicarCelda, charolasYPiezas, colorDe, COLORES, nombreCorto, piezasDeTexto, piezasDelPan, vigentes } from './rejilla';
+import { cambioMientrasTanto, respaldoDePendientes, agruparPorSeccion, altoDelMarco, ALTO_MINIMO, diaDelPedido, hayQueAvisarAlSalir, aplicarCelda, puedeMandar, textoEstado, charolasYPiezas, colorDe, COLORES, nombreCorto, piezasDeTexto, piezasDelPan, vigentes } from './rejilla';
 import type { Rejilla } from './frappePedidoVivo';
 
 const pan = (item_code: string, seccion: string | null) => ({ item_code, producto: item_code, seccion, orden: null });
@@ -24,7 +24,7 @@ describe('piezasDeTexto', () => {
 });
 
 const rej = (): Rejilla => ({
-  fecha: '2026-12-01', pedido: null, cerrado: false, editables: [], sitio: 's', yo: 'a', enviado: false, cerrado_por: null, puede_enviar: false, reabierto: false, puede_reabrir: false, grupos: {}, destinos: ['DELI', 'MARTIN'],
+  fecha: '2026-12-01', pedido: null, cerrado: false, editables: [], sitio: 's', yo: 'a', enviado: false, enviado_por: null, enviado_a: null, pendiente: false, puede_enviar: false, reabierto: false, puede_reabrir: false, grupos: {}, destinos: ['DELI', 'MARTIN'],
   panes: [], precios: {}, piezas: { DELI: { '1001': 3, '1002': 4 }, MARTIN: { '1001': 9 } }, totales: { DELI: 70, MARTIN: 90 },
 });
 
@@ -77,9 +77,9 @@ describe('diaDelPedido', () => {
 });
 
 describe('hayQueAvisarAlSalir', () => {
-  const g = { reabierto: true, enviado: false, puede_enviar: true };
-  it('reabierto sin mandar, y yo lo puedo mandar: avisa', () => expect(hayQueAvisarAlSalir(g)).toBe(true));
-  it('ya se volvió a mandar: no', () => expect(hayQueAvisarAlSalir({ ...g, enviado: true })).toBe(false));
+  const g = { reabierto: true, pendiente: true, puede_enviar: true };
+  it('reabierto con cambios sin mandar, y yo lo puedo mandar: avisa', () => expect(hayQueAvisarAlSalir(g)).toBe(true));
+  it('ya se volvió a mandar (o no cambió nada): no', () => expect(hayQueAvisarAlSalir({ ...g, pendiente: false })).toBe(false));
   it('no reabierto: no', () => expect(hayQueAvisarAlSalir({ ...g, reabierto: false })).toBe(false));
   it('DELI/P.REAL no mandan: a ellos no', () => expect(hayQueAvisarAlSalir({ ...g, puede_enviar: false })).toBe(false));
   it('sin rejilla: no', () => expect(hayQueAvisarAlSalir(null)).toBe(false));
@@ -128,5 +128,33 @@ describe('cola de salida — respaldo en la tablet (11-dic)', () => {
     expect(cambioMientrasTanto(12, 12)).toBe(false);
     expect(cambioMientrasTanto(12, 24)).toBe(true);
     expect(cambioMientrasTanto(undefined, 24)).toBe(false);
+  });
+});
+
+describe('mandar ≠ cerrar (14-dic)', () => {
+  const g = { ...rej(), pedido: 'PED-1', puede_enviar: true };
+  const mandado = { ...g, enviado: true, enviado_por: 'LUIS', enviado_a: '7:12' };
+  it('nunca mandado y abierto: botón', () => expect(puedeMandar(g)).toBe(true));
+  it('mandado sin cambios: sin botón (sería un PDF repetido)', () => expect(puedeMandar(mandado)).toBe(false));
+  it('mandado y con cambios: botón', () => expect(puedeMandar({ ...mandado, pendiente: true })).toBe(true));
+  it('cerrado, sin pedido, o DELI/P.REAL: sin botón', () => {
+    expect(puedeMandar({ ...g, cerrado: true })).toBe(false);
+    expect(puedeMandar({ ...g, pedido: null })).toBe(false);
+    expect(puedeMandar({ ...g, puede_enviar: false })).toBe(false);
+    expect(puedeMandar(null)).toBe(false);
+  });
+  it('píldora: mandado y abierto dice que se corrige hasta las 9; con cambios, que faltan; cerrado, cerrado', () => {
+    expect(textoEstado(mandado)).toBe('Mandado 7:12 · LUIS · se corrige hasta las 9:00');
+    expect(textoEstado({ ...mandado, pendiente: true })).toBe('Mandado 7:12 · LUIS · con cambios SIN MANDAR');
+    expect(textoEstado({ ...mandado, cerrado: true })).toBe('Cerrado · mandado 7:12 · LUIS');
+    expect(textoEstado({ ...g, cerrado: true })).toBe('Cerrado (9:00)');
+    expect(textoEstado(g)).toBe('Abierto');
+  });
+  it('aplicarCelda prende «pendiente» solo si las piezas cambian', () => {
+    const base = { ...mandado, piezas: { DELI: { '1001': 3 }, MARTIN: {} } };
+    const c = { fecha: g.fecha, destino: 'DELI', item_code: '1001', total: 1, pedido: 'PED-1', usuario: 'b' };
+    expect(aplicarCelda(base, { ...c, piezas: 3 }).pendiente).toBe(false);
+    expect(aplicarCelda(base, { ...c, piezas: 5 }).pendiente).toBe(true);
+    expect(aplicarCelda({ ...base, pendiente: true }, { ...c, piezas: 3 }).pendiente).toBe(true);   // solo un envío lo apaga
   });
 });

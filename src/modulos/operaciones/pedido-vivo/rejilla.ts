@@ -28,6 +28,8 @@ export function piezasDeTexto(texto: string): number | null {
 export function aplicarCelda(g: Rejilla, c: CeldaGuardada): Rejilla {
   return {
     ...g, pedido: c.pedido,
+    // = `pendiente_envio` del servidor: cualquier cambio de piezas lo prende; solo un envío lo apaga
+    pendiente: g.pendiente || (g.piezas[c.destino]?.[c.item_code] ?? 0) !== c.piezas,
     piezas: { ...g.piezas, [c.destino]: { ...g.piezas[c.destino], [c.item_code]: c.piezas } },
     // sin `total` = columna ajena: su $ no se ve (el servidor no lo manda), así que tampoco se inventa
     totales: c.total === undefined ? g.totales : { ...g.totales, [c.destino]: c.total },
@@ -117,8 +119,25 @@ export function respaldoDePendientes(
 export const cambioMientrasTanto = (antes: number | undefined, ahora: number): boolean =>
   antes !== undefined && antes !== ahora;
 
-export function hayQueAvisarAlSalir(g: Pick<Rejilla, 'reabierto' | 'enviado' | 'puede_enviar'> | null): boolean {
-  return !!g && g.reabierto && !g.enviado && g.puede_enviar;
+export function hayQueAvisarAlSalir(g: Pick<Rejilla, 'reabierto' | 'pendiente' | 'puede_enviar'> | null): boolean {
+  return !!g && g.reabierto && g.pendiente && g.puede_enviar;
+}
+
+type Estado = Pick<Rejilla, 'pedido' | 'cerrado' | 'enviado' | 'enviado_por' | 'enviado_a' | 'pendiente' | 'reabierto' | 'puede_enviar'>;
+
+/** PURO (14-dic): ¿va el botón de mandar? Abierto y con algo que mandar: nunca mandado, o cambió desde el último envío.
+ *  Mandado y sin cambios: no (sería un PDF repetido en Telegram). */
+export function puedeMandar(g: Estado | null): boolean {
+  return !!g && g.puede_enviar && !!g.pedido && !g.cerrado && (!g.enviado || g.pendiente);
+}
+
+/** PURO (14-dic): la píldora de estado. Mandado y abierto dice que se sigue corrigiendo hasta las 9. */
+export function textoEstado(g: Estado): string {
+  const quien = `${g.enviado_a ?? ''} · ${g.enviado_por ?? ''}`;
+  if (g.cerrado) return g.enviado ? `Cerrado · mandado ${quien}` : g.reabierto ? 'Cerrado' : `Cerrado (${HORA_CIERRE})`;
+  if (g.enviado && g.pendiente) return `Mandado ${quien} · con cambios SIN MANDAR`;
+  if (g.enviado) return g.reabierto ? `Reabierto · mandado ${quien}` : `Mandado ${quien} · se corrige hasta las ${HORA_CIERRE}`;
+  return g.reabierto ? 'Reabierto · falta Guardar y enviar' : g.pedido ? 'Abierto' : 'Sin capturar';
 }
 
 const PASOS: Record<string, [number, number]> = {
