@@ -659,6 +659,7 @@ def render_nomina_image(data):
     concepto(' 19 Vacaciones a tiempo',          data.get('total_vacaciones'))
     concepto(' 20 Prima de vacaciones a tiempo', data.get('total_prima_vacacional'))
     concepto(' 55 Dias de descanso oblig.',      data.get('total_descanso_obligatorio'))
+    concepto(' 24 Aguinaldo',                    data.get('total_aguinaldo'))
     rows.append({'rule': True})
     rows.append({'lr': ('Total Percepciones', money(_num(data.get('total_declarado')))), 'size': body})
 

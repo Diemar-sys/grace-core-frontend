@@ -108,4 +108,18 @@ describe('payloadTicketNomina', () => {
     const p = payloadTicketNomina(meta, t, 2);
     expect(p.total_descanso_obligatorio).toBeCloseTo(316.00, 2);
   });
+
+  // Aguinaldo: mismo caso que el `_self_check` del backend (1500 + 100 de Art. 174).
+  it('el aguinaldo suma al bruto y al costo, su ISR al Art. 174, y va al ticket', () => {
+    const conAguinaldo = { ...RECIBO, aguinaldo: 1500.00, isr_art174: 329.71 };
+    const c = calcRenglon(conAguinaldo);
+    expect(c.bruto).toBeCloseTo(8550.75, 2);
+    expect(c.deducc).toBeCloseTo(834.95, 2);
+    expect(c.neto).toBeCloseTo(7715.80, 2);
+    const t = sumarTotales([conAguinaldo, RECIBO]);
+    expect(t.aguinaldo).toBeCloseTo(1500.00, 2);
+    expect(t.costo).toBeCloseTo(15601.50, 2);
+    const p = payloadTicketNomina(meta, t, 2);
+    expect(p.total_aguinaldo).toBeCloseTo(1500.00, 2);
+  });
 });
