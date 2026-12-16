@@ -22,7 +22,16 @@ export interface Rejilla {
   precios: Record<string, Record<string, number>>;
   totales: Record<string, number>;
   bolillo?: BolilloVivo;                                                // 10-dic: bolillo por tandas
+  partes?: { bolillo: EstadoParte | null; pasteles: EstadoParte | null }; // 16-dic: salen aparte y antes
 }
+/** 16-dic: bolillo (19:00 del día anterior) y pasteles del jueves (miércoles 20:00) salen APARTE del general, con su
+ *  propio estado. `abierta` = se puede capturar AHORA (lo decide el servidor: hora y, en pasteles, que sea miércoles).
+ *  `pasteles` es null fuera de jueves. */
+export interface EstadoParte {
+  abierta: boolean; cierre: string; enviado: boolean; enviado_por: string | null; enviado_a: string | null;
+  pendiente: boolean; seccion?: string;
+}
+export type Parte = 'bolillo' | 'pasteles';
 /** 10-dic: una tanda de la plantilla de un destino. `piezas` = lo pedido por pan (solo lo que no es 0). */
 export interface TandaVivo {
   tanda: number; tipo: string; segundo: string; horario: string; total: string; piezas: Record<string, number>;
@@ -74,6 +83,12 @@ class FrappePedidoVivoService extends FrappeBase {
     const r = await this._fetch(`${RUTA}.guardar_y_enviar`, { method: 'POST', body: JSON.stringify({ fecha }) });
     if (!r) throw new Error('Sin conexión con el servidor.');
     return r.message;
+  }
+
+  /** 16-dic: «Enviar bolillo» / «Enviar pasteles». Se puede volver a mandar (sale CORREGIDO). No cierra nada. */
+  async enviarParte(fecha: string, parte: Parte): Promise<void> {
+    const r = await this._fetch(`${RUTA}.enviar_parte`, { method: 'POST', body: JSON.stringify({ fecha, parte }) });
+    if (!r) throw new Error('Sin conexión con el servidor.');
   }
 
   /** Reabre lo ya cerrado para corregirlo. Se vuelve a cerrar con «Guardar y enviar» (PDF «CORREGIDO»). */

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cambioMientrasTanto, respaldoDePendientes, agruparPorSeccion, altoDelMarco, ALTO_MINIMO, diaDelPedido, hayQueAvisarAlSalir, aplicarCelda, puedeMandar, textoEstado, charolasYPiezas, colorDe, COLORES, nombreCorto, piezasDeTexto, piezasDelPan, vigentes } from './rejilla';
+import { cambioMientrasTanto, respaldoDePendientes, agruparPorSeccion, altoDelMarco, ALTO_MINIMO, diaDelPedido, hayQueAvisarAlSalir, aplicarCelda, puedeMandar, textoEstado, textoParte, aplicarAvisoTanda, marcarParte, diaSiguiente, esMiercoles, charolasYPiezas, colorDe, COLORES, nombreCorto, piezasDeTexto, piezasDelPan, vigentes } from './rejilla';
 import type { Rejilla } from './frappePedidoVivo';
 
 const pan = (item_code: string, seccion: string | null) => ({ item_code, producto: item_code, seccion, orden: null });
@@ -156,5 +156,63 @@ describe('mandar ≠ cerrar (14-dic)', () => {
     expect(aplicarCelda(base, { ...c, piezas: 3 }).pendiente).toBe(false);
     expect(aplicarCelda(base, { ...c, piezas: 5 }).pendiente).toBe(true);
     expect(aplicarCelda({ ...base, pendiente: true }, { ...c, piezas: 3 }).pendiente).toBe(true);   // solo un envío lo apaga
+  });
+});
+
+describe('textoParte (16-dic: bolillo y pasteles aparte)', () => {
+  const p = { abierta: true, cierre: '19:00', enviado: false, enviado_a: null, enviado_por: null, pendiente: false };
+  it('sin mandar avisa que sale solo a su hora', () => {
+    expect(textoParte(p)).toBe('Sin mandar · a las 19:00 sale solo');
+  });
+  it('mandado: se corrige hasta su hora; con cambios lo dice', () => {
+    const m = { ...p, enviado: true, enviado_a: '17:40', enviado_por: 'LUIS' };
+    expect(textoParte(m)).toBe('Mandado 17:40 · LUIS · se corrige hasta las 19:00');
+    expect(textoParte({ ...m, pendiente: true })).toBe('Mandado 17:40 · LUIS · con cambios SIN MANDAR');
+  });
+  it('cerrado: con o sin envío', () => {
+    expect(textoParte({ ...p, abierta: false })).toBe('Cerrado (19:00)');
+    expect(textoParte({ ...p, abierta: false, enviado: true, enviado_a: '19:00', enviado_por: 'Administrator' }))
+      .toBe('Cerrado · mandado 19:00 · Administrator');
+  });
+});
+
+describe('pendiente de bolillo y pasteles (16-dic: mandado y corregido → «Mandar corrección»)', () => {
+  const parte = { abierta: true, cierre: '19:00', enviado: true, enviado_por: 'LUIS', enviado_a: '17:00', pendiente: false };
+  const g = (): Rejilla => ({
+    fecha: '2026-12-24', pedido: 'PED-1', cerrado: false, editables: ['DELI'], sitio: 's', yo: 'luis',
+    enviado: false, enviado_por: null, enviado_a: null, pendiente: false, puede_enviar: true, reabierto: false,
+    puede_reabrir: false, grupos: {}, destinos: ['DELI'],
+    panes: [{ item_code: '1001', producto: 'MANTECADA', seccion: 'MANTECA', orden: 1 },
+      { item_code: '2001', producto: 'PASTEL', seccion: 'PASTELES', orden: 2 }],
+    piezas: { DELI: { '2001': 3 } }, precios: {}, totales: {},
+    bolillo: { items: [{ item_code: '3001', nombre: 'BOLILLO', por_charola: 16 }], totales: [],
+      destinos: [{ destino: 'DELI', tandas: [{ tanda: 1, tipo: 'HORNEADO', segundo: '', horario: '07:00', total: '', piezas: { '3001': 32 } }] }] },
+    partes: { bolillo: { ...parte }, pasteles: { ...parte, cierre: '20:00', seccion: 'PASTELES' } },
+  });
+  it('tanda que cambia prende bolillo; la misma cifra no', () => {
+    expect(aplicarAvisoTanda(g(), { destino: 'DELI', tanda: 1, item_code: '3001', piezas: 48 }).partes?.bolillo?.pendiente).toBe(true);
+    expect(aplicarAvisoTanda(g(), { destino: 'DELI', tanda: 1, item_code: '3001', piezas: 32 }).partes?.bolillo?.pendiente).toBe(false);
+  });
+  it('un pastel que cambia prende pasteles (y no bolillo); otro pan no prende pasteles', () => {
+    const c = { fecha: '2026-12-24', destino: 'DELI', pedido: 'PED-1', usuario: 'luis' };
+    const r = aplicarCelda(g(), { ...c, item_code: '2001', piezas: 5 });
+    expect(r.partes?.pasteles?.pendiente).toBe(true);
+    expect(r.partes?.bolillo?.pendiente).toBe(false);
+    expect(aplicarCelda(g(), { ...c, item_code: '1001', piezas: 5 }).partes?.pasteles?.pendiente).toBe(false);
+    expect(aplicarCelda(g(), { ...c, item_code: '2001', piezas: 3 }).partes?.pasteles?.pendiente).toBe(false);
+  });
+  it('sin la parte ese día no inventa nada', () => {
+    const x = { ...g(), partes: { bolillo: null, pasteles: null } };
+    expect(marcarParte(x, 'pasteles')).toBe(x);
+  });
+});
+
+describe('miércoles → jueves (16-dic: pasteles)', () => {
+  it('esMiercoles y diaSiguiente, también fin de mes y de año', () => {
+    expect(esMiercoles('2026-12-16')).toBe(true);
+    expect(esMiercoles('2026-12-17')).toBe(false);
+    expect(diaSiguiente('2026-12-16')).toBe('2026-12-17');
+    expect(diaSiguiente('2026-12-31')).toBe('2027-01-01');
+    expect(diaSiguiente('2026-02-28')).toBe('2026-03-01');
   });
 });

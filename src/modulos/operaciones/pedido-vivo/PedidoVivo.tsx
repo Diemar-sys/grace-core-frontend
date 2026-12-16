@@ -9,12 +9,12 @@ import ConfirmModal from '../../../compartido/components/modals/ConfirmModal';
 import useConfirmModal from '../../../compartido/hooks/useConfirmModal';
 import { fechaCorta } from '../../../compartido/utils/hora';
 import { pesos } from '../../../compartido/utils/formato';
-import { pedidoVivoService, urlHojas, type AvisoTanda, type CeldaGuardada, type PanPedido, type Presencia, type Rejilla } from './frappePedidoVivo';
+import { pedidoVivoService, urlHojas, type AvisoTanda, type CeldaGuardada, type PanPedido, type Parte, type Presencia, type Rejilla } from './frappePedidoVivo';
 import BolilloVivo from './BolilloVivo';
-import { aplicarTanda, casillasDeTandas, llaveTanda, piezasDeCharolas } from './tandasBolillo';
+import { casillasDeTandas, llaveTanda, piezasDeCharolas } from './tandasBolillo';
 import useAvisoSinGuardar from '../hoja/useAvisoSinGuardar';
 import useBorradorLocal from '../../../compartido/hooks/useBorradorLocal';
-import { type EstadoCelda, type Respaldo, cambioMientrasTanto, respaldoDePendientes, agruparPorSeccion, altoDelMarco, aplicarCelda, charolasYPiezas, diaDelPedido, HORA_CIERRE, HORA_REABIERTO, hayQueAvisarAlSalir, pasoDeTecla, puedeMandar, textoEstado, colorDe, nombreCorto, piezasDeTexto, piezasDelPan, vigentes } from './rejilla';
+import { type EstadoCelda, type Respaldo, aplicarAvisoTanda, diaSiguiente, esMiercoles, cambioMientrasTanto, respaldoDePendientes, agruparPorSeccion, altoDelMarco, aplicarCelda, charolasYPiezas, diaDelPedido, HORA_CIERRE, HORA_REABIERTO, hayQueAvisarAlSalir, pasoDeTecla, puedeMandar, textoEstado, textoParte, colorDe, nombreCorto, piezasDeTexto, piezasDelPan, vigentes } from './rejilla';
 import { escucharRealtime } from './realtime';
 import { esFallaTransitoria } from '../../../compartido/utils/errorFrappe';
 import '../../../compartido/styles/global.css';
@@ -30,6 +30,7 @@ const LATIDO_MS = 10_000;
 const REINTENTO_MS = 5_000;
 const AVISO_PENDIENTES = 'Hay celdas SIN GUARDAR por falta de conexión (en ámbar). Si sales ahora, NO llegan al pedido.\n\n¿Salir de todos modos?';
 const callar = () => { /* la presencia es de cortesía: si un latido falla, el siguiente lo repone */ };
+const NOMBRE_PARTE: Record<Parte, string> = { bolillo: 'bolillo', pasteles: 'pasteles' };
 
 interface Acciones {
   teclear: (k: string, valor: string) => void;
@@ -111,7 +112,8 @@ export default function PedidoVivo() {
   const [colPrecio, setColPrecio] = useState('');                       // de qué columna es el $ que se enseña
   const [colViva, setColViva] = useState('');                           // columna donde está el cursor: se pinta entera
   const foco = useRef('');                                             // celda donde estoy (`destino|item`)
-  const [vista, setVista] = useState<'pedido' | 'bolillo'>('pedido');   // 10-dic: la pestaña BOLILLO
+  // 10-dic: la pestaña BOLILLO; 16-dic: PASTELES (solo un jueves: los que se piden el miércoles)
+  const [vista, setVista] = useState<'pedido' | Parte>('pedido');
   const [textoBol, setTextoBol] = useState<Record<string, string>>({}); // charolas tecleadas sin guardar (`destino|tanda|item`)
   const [estadoBol, setEstadoBol] = useState<Record<string, EstadoCelda>>({});
   // 11-dic (cola de salida): lo que valía la casilla en el servidor cuando se tecleó lo que quedó pendiente
@@ -137,9 +139,9 @@ export default function PedidoVivo() {
         const d = datos as { fecha?: string };
         if (d?.fecha !== dia) return;                                  // otro día abierto en otra pantalla
         if (evento === 'pedido_celda') setRejilla(g => g && aplicarCelda(g, datos as CeldaGuardada));
-        if (evento === 'pedido_tanda') setRejilla(g => g?.bolillo ? { ...g, bolillo: aplicarTanda(g.bolillo, datos as AvisoTanda) } : g);
+        if (evento === 'pedido_tanda') setRejilla(g => g && aplicarAvisoTanda(g, datos as AvisoTanda));
         // mandado, cerrado o reabierto: relee (quién, a qué hora, si se cierra o no lo decide el servidor)
-        if (evento === 'pedido_mandado' || evento === 'pedido_cerrado' || evento === 'pedido_reabierto') {
+        if (evento === 'pedido_mandado' || evento === 'pedido_cerrado' || evento === 'pedido_reabierto' || evento === 'pedido_parte') {
           pedidoVivoService.abrir(dia).then(setRejilla, e => setError((e as Error).message));
         }
         if (evento === 'pedido_presencia') {
@@ -309,7 +311,7 @@ export default function PedidoVivo() {
     try {
       // se manda lo tecleado tal cual: el servidor decide con SU charola del catálogo
       const r = await pedidoVivoService.guardarTanda(rejilla.fecha, destino, tanda, item, textoBol[k]);
-      setRejilla(g => g && { ...aplicarCelda(g, r), bolillo: g.bolillo && aplicarTanda(g.bolillo, { destino, tanda, item_code: item, piezas: r.piezas_tanda }) });
+      setRejilla(g => g && aplicarAvisoTanda(aplicarCelda(g, r), { destino, tanda, item_code: item, piezas: r.piezas_tanda }));
       setTextoBol(({ [k]: _, ...resto }) => resto);
       setEstadoBol(({ [k]: _, ...resto }) => resto);
       setBaseBol(({ [k]: _, ...resto }) => resto);
@@ -326,14 +328,24 @@ export default function PedidoVivo() {
     }
   };
 
-  // «Guardar y enviar»: primero guarda lo tecleado que falte (rejilla y bolillo); si algo quedó en rojo, no manda
-  const mandar = useConfirmModal<boolean>(async () => {
-    if (!rejilla) return;
+  // Antes de mandar (el pedido o una parte) se guarda lo tecleado que falte; si algo quedó en rojo, no se manda
+  const guardarTodo = async () => {
     const pendientes = Object.keys(texto).map(k => k.split('|') as [string, string]);
     const tandas = Object.keys(textoBol).map(k => k.split('|')).map(([d, n, item]) => guardarTanda(d, Number(n), item));
     const guardadas = await Promise.all([...pendientes.map(([d, item]) => guardar(d, item)), ...tandas]);
     if (guardadas.includes(false)) throw new Error('Hay celdas en rojo o en ámbar (sin conexión) que no se guardaron. Corrígelas o espera a que entren antes de mandar.');
+  };
+  const mandar = useConfirmModal<boolean>(async () => {
+    if (!rejilla) return;
+    await guardarTodo();
     await pedidoVivoService.guardarYEnviar(rejilla.fecha);
+    await cargar();
+  });
+  // 16-dic: «Enviar bolillo» / «Enviar pasteles»: su PDF aparte, sin tocar el estado del pedido general
+  const mandarParte = useConfirmModal<Parte>(async parte => {
+    if (!rejilla || !parte) return;
+    await guardarTodo();
+    await pedidoVivoService.enviarParte(rejilla.fecha, parte);
     await cargar();
   });
 
@@ -366,6 +378,20 @@ export default function PedidoVivo() {
   };
 
   const total = rejilla ? rejilla.destinos.reduce((s, d) => s + (rejilla.totales[d] || 0), 0) : 0;
+  // pasteles solo existe un jueves: si cambian a otro día con esa pestaña abierta, se ve el pedido
+  const vistaReal: 'pedido' | Parte = vista === 'pasteles' && !rejilla?.partes?.pasteles ? 'pedido' : vista;
+  const parte = vistaReal === 'pedido' ? null : rejilla?.partes?.[vistaReal] ?? null;
+  const pasteles = rejilla?.partes?.pasteles;
+  const pastelesCerrados = !!pasteles && !pasteles.abierta;            // el servidor bloquea igual; esto solo pinta
+  // miércoles: la pestaña existe aunque el pedido abierto sea el del miércoles; al tocarla salta al jueves
+  const pastelesDeManana = !pasteles && !!rejilla && esMiercoles(rejilla.fecha);
+  const vistas: ('pedido' | Parte)[] = ['pedido', ...(rejilla?.bolillo?.destinos.length ? ['bolillo' as const] : []),
+    ...(pasteles || pastelesDeManana ? ['pasteles' as const] : [])];
+  const elegirVista = (v: 'pedido' | Parte) => {
+    if (v === 'pasteles' && pastelesDeManana && rejilla) setFecha(diaSiguiente(rejilla.fecha));
+    setVista(v);
+  };
+  const seccionesVista = vistaReal === 'pasteles' ? secciones.filter(x => x.nombre === pasteles?.seccion) : secciones;
 
   return (
     <Layout>
@@ -382,6 +408,11 @@ export default function PedidoVivo() {
             {puedeMandar(rejilla) && (
               <button type="button" className="pv-enviar" onClick={() => mandar.open(true)}>
                 {rejilla?.enviado ? 'Mandar corrección' : 'Guardar y enviar'}
+              </button>
+            )}
+            {rejilla?.puede_enviar && rejilla.pedido && parte?.abierta && vistaReal !== 'pedido' && (!parte.enviado || parte.pendiente) && (
+              <button type="button" className="pv-enviar" onClick={() => mandarParte.open(vistaReal)}>
+                {parte.enviado ? `Mandar corrección de ${NOMBRE_PARTE[vistaReal]}` : `Enviar ${NOMBRE_PARTE[vistaReal]}`}
               </button>
             )}
             {rejilla?.puede_enviar && rejilla.enviado && (
@@ -406,6 +437,12 @@ export default function PedidoVivo() {
                   : rejilla.reabierto || (rejilla.enviado && rejilla.pendiente) ? ' reabierto' : '')}>
                   {textoEstado(rejilla)}
                 </span>
+                {parte && (
+                  <span className={'pv-pildora' + (!parte.abierta ? ' cerrado' : parte.enviado && parte.pendiente ? ' reabierto' : '')}
+                    title={`${vistaReal === 'bolillo' ? 'Bolillo' : 'Pasteles'}: estado aparte del pedido general`}>
+                    {vistaReal === 'bolillo' ? 'Bolillo' : 'Pasteles'} · {textoParte(parte)}
+                  </span>
+                )}
                 <span className={'pv-pildora' + (enVivo ? '' : ' caido')}
                   title={enVivo ? 'Lo que guardan los demás aparece solo' : 'Sin conexión en vivo: reintentando'}>
                   {enVivo ? 'En vivo' : 'Sin vivo'}
@@ -413,14 +450,15 @@ export default function PedidoVivo() {
               </div>
             </div>
           )}
-          {rejilla?.bolillo?.destinos.length ? (
+          {vistas.length > 1 ? (
             <div className="pv-campo">
               <span className="pv-etq">Ver</span>
               <div className="pv-fila pv-vistas" role="tablist">
-                {(['pedido', 'bolillo'] as const).map(v => (
-                  <button key={v} type="button" role="tab" aria-selected={vista === v}
-                    className={'pv-vista' + (vista === v ? ' activa' : '')} onClick={() => setVista(v)}>
-                    {v === 'pedido' ? 'Pedido' : 'Bolillo'}
+                {vistas.map(v => (
+                  <button key={v} type="button" role="tab" aria-selected={vistaReal === v}
+                    className={'pv-vista' + (vistaReal === v ? ' activa' : '')} onClick={() => elegirVista(v)}
+                    title={v === 'pasteles' && pastelesDeManana ? 'Los pasteles del jueves (se piden hoy, hasta las 9:00)' : undefined}>
+                    {v === 'pedido' ? 'Pedido' : v === 'bolillo' ? 'Bolillo' : pastelesDeManana ? 'Pasteles del jueves' : 'Pasteles'}
                   </button>
                 ))}
               </div>
@@ -467,6 +505,24 @@ export default function PedidoVivo() {
             fallbackLabel={undefined} fallbackDescription={undefined} passwordPrompt={undefined}
           />
         )}
+        {mandarParte.item && rejilla && parte && (
+          <ConfirmModal
+            title={`Mandar ${NOMBRE_PARTE[mandarParte.item]} del ${fechaCorta(rejilla.fecha)}`}
+            description={parte.enviado
+              ? <>Sale otra vez por Telegram marcado <strong>CORREGIDO</strong>. Se corrige hasta las {parte.cierre}.</>
+              : <>Sale por Telegram, aparte del pedido. Se corrige hasta las {parte.cierre}: a esa hora se bloquea y, si cambió algo, se manda otra vez.</>}
+            subdescription="El pedido general no cambia: sigue saliendo completo a su hora."
+            confirmLabel={`Enviar ${NOMBRE_PARTE[mandarParte.item]}`}
+            loadingLabel="Mandando…"
+            confirmStyle={{ background: 'var(--color-brand)' }}
+            onConfirm={() => mandarParte.confirm()}
+            onCancel={mandarParte.close}
+            loading={mandarParte.loading}
+            error={mandarParte.error}
+            icon={undefined} iconStyle={undefined} confirmClassName={undefined} onFallback={undefined}
+            fallbackLabel={undefined} fallbackDescription={undefined} passwordPrompt={undefined}
+          />
+        )}
         {reabrir.item && rejilla && (
           <ConfirmModal
             title={`Reabrir el pedido del ${fechaCorta(rejilla.fecha)}`}
@@ -484,16 +540,17 @@ export default function PedidoVivo() {
           />
         )}
 
-        {rejilla && vista === 'bolillo' && rejilla.bolillo && (
+        {rejilla && vistaReal === 'bolillo' && rejilla.bolillo && (
           // el mismo marco medido que la rejilla: encabezado fijo y el final siempre a la vista
           <div className="pv-marco" ref={marco}>
-            <BolilloVivo bolillo={rejilla.bolillo} etiquetas={rejilla.etiquetas} editables={editables} cerrado={rejilla.cerrado}
+            <BolilloVivo bolillo={rejilla.bolillo} etiquetas={rejilla.etiquetas} editables={editables}
+              cerrado={rejilla.cerrado}
               texto={textoBol} estado={estadoBol}
               onTeclear={(k, v) => setTextoBol(t => ({ ...t, [k]: v }))}
               onSalir={(d, n, item) => { guardarTanda(d, n, item); }} />
           </div>
         )}
-        {rejilla && vista === 'pedido' && (
+        {rejilla && vistaReal !== 'bolillo' && (
           <div className="pv-marco" ref={marco}>
             {/* ponytail: una regla por la columna viva; CSS solo no sabe en qué columna está el foco */}
             {colViva && <style>{`.pv-tabla [data-col=${JSON.stringify(colViva)}] { --pv-cruz: var(--pv-cruz-color); }`
@@ -515,12 +572,13 @@ export default function PedidoVivo() {
                   <th className="pv-cp">Charolas</th><th className="pv-cp">Piezas</th>
                 </tr>
               </thead>
-              {secciones.map(s => (
+              {seccionesVista.map(s => (
                 <tbody key={s.nombre}>
                   <tr className="pv-seccion"><td colSpan={rejilla.destinos.length + 5}>{s.nombre}</td></tr>
                   {s.panes.map(p => (
                     <Fila key={p.item_code} pan={p} fila={filaDe.get(p.item_code) ?? 0} destinos={rejilla.destinos}
-                      editables={editables} cerrado={rejilla.cerrado} precio={rejilla.precios[dp]?.[p.item_code] ?? 0}
+                      editables={editables} cerrado={rejilla.cerrado || (pastelesCerrados && p.seccion === pasteles?.seccion)}
+                      precio={rejilla.precios[dp]?.[p.item_code] ?? 0}
                       piezas={rejilla.piezas} texto={texto} estado={estado} porCelda={porCelda} acciones={acciones}
                       deTandas={deTandas} />
                   ))}

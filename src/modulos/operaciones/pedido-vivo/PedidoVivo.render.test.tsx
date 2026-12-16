@@ -9,7 +9,7 @@ vi.mock('react-router-dom', () => ({ Link: ({ to, children }: { to: string; chil
 vi.mock('./realtime', () => ({ escucharRealtime: () => () => {} }));
 vi.mock('./frappePedidoVivo', () => ({
   urlHojas: (f: string) => `/hojas?fecha=${f}`,
-  pedidoVivoService: { abrir: vi.fn(), guardarCelda: vi.fn(), guardarTanda: vi.fn(), guardarYEnviar: vi.fn(), estoy: vi.fn(), reabrir: vi.fn() },
+  pedidoVivoService: { abrir: vi.fn(), guardarCelda: vi.fn(), guardarTanda: vi.fn(), guardarYEnviar: vi.fn(), estoy: vi.fn(), reabrir: vi.fn(), enviarParte: vi.fn() },
 }));
 const s = vi.mocked(pedidoVivoService);
 // IndexedDB en memoria (11-dic, cola de salida): sobrevive al desmontar = «cerrar y volver a abrir la pantalla»
@@ -365,6 +365,92 @@ describe('PedidoVivo — Bolillo por tandas', () => {
 
 // 11-dic (2b): la red se cae o brinca entre dos redes → la casilla queda en ÁMBAR con aviso fijo y se reintenta sola;
 // un rechazo del servidor (4xx: cerrado, cobrado) queda en ROJO y no se reintenta (repetirlo no cambia nada).
+// 16-dic: bolillo y pasteles salen APARTE, con su propio estado; el bloqueo por hora lo decide el servidor (`abierta`).
+describe('PedidoVivo — bolillo y pasteles aparte', () => {
+  const parte = (extra = {}) => ({ abierta: true, cierre: '19:00', enviado: false, enviado_por: null, enviado_a: null,
+    pendiente: false, ...extra });
+  const base = (extra: Partial<Rejilla> = {}) => rejilla({
+    panes: [{ item_code: '1001', producto: 'MANTECADA', seccion: 'MANTECA', orden: 1 },
+      { item_code: '2001', producto: 'PASTEL OREO', seccion: 'PASTELES', orden: 2 }],
+    precios: { DELI: { '1001': 10, '2001': 300 } },
+    bolillo: { items: [{ item_code: '3001', nombre: 'BOLILLO', por_charola: 16 }], totales: ['HORNEADO'],
+      destinos: [{ destino: 'DELI', tandas: [{ tanda: 1, tipo: 'HORNEADO', segundo: '', horario: '07:00', total: 'HORNEADO', piezas: {} }] }] },
+    partes: { bolillo: parte(), pasteles: null }, ...extra,
+  });
+
+  it('«Enviar bolillo» manda SOLO el bolillo (no el pedido) y relee', async () => {
+    s.abrir.mockResolvedValue(base());
+    s.enviarParte.mockResolvedValue(undefined);
+    render(<PedidoVivo />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Bolillo' }));
+    expect(screen.getByText(/Bolillo · Sin mandar · a las 19:00 sale solo/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar bolillo' }));
+    const botones = await screen.findAllByText('Enviar bolillo');
+    fireEvent.click(botones[botones.length - 1]);
+    await waitFor(() => expect(s.enviarParte).toHaveBeenCalledWith('2026-12-01', 'bolillo'));
+    expect(s.guardarYEnviar).not.toHaveBeenCalled();
+    await waitFor(() => expect(s.abrir).toHaveBeenCalledTimes(2));
+  });
+
+  it('mandado y corregido: aparece «Mandar corrección de bolillo» sin recargar', async () => {
+    s.abrir.mockResolvedValue(base({ partes: { bolillo: parte({ enviado: true, enviado_a: '17:00', enviado_por: 'LUIS' }), pasteles: null } }));
+    s.guardarTanda.mockResolvedValue({ fecha: '2026-12-01', destino: 'DELI', item_code: '3001', piezas: 32, total: 160,
+      pedido: 'PED-1', usuario: 'luis', tanda: 1, piezas_tanda: 32 });
+    render(<PedidoVivo />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Bolillo' }));
+    expect(screen.queryByRole('button', { name: 'Mandar corrección de bolillo' })).toBeNull();
+    const t1 = screen.getByLabelText('DELI HORNEADO · 07:00 BOLILLO');
+    fireEvent.change(t1, { target: { value: '2' } });
+    fireEvent.blur(t1);
+    expect(await screen.findByRole('button', { name: 'Mandar corrección de bolillo' })).toBeInTheDocument();
+    expect(s.abrir).toHaveBeenCalledTimes(1);                      // sin recargar
+  });
+
+  it('bolillo cerrado a las 9 (con el pedido): sin casillas ni botón', async () => {
+    s.abrir.mockResolvedValue(base({ cerrado: true, partes: { bolillo: parte({ abierta: false, cierre: '9:00' }), pasteles: null } }));
+    render(<PedidoVivo />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Bolillo' }));
+    expect(screen.queryByLabelText('DELI HORNEADO · 07:00 BOLILLO')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Enviar bolillo' })).toBeNull();
+    expect(screen.getByText(/Bolillo · Cerrado \(9:00\)/)).toBeInTheDocument();
+  });
+
+  it('miércoles (antes de las 9 enseña el miércoles): «Pasteles del jueves» salta al jueves', async () => {
+    // 23-dic: ninguna fecha que `diaDelPedido` dé hoy (con 16-dic el arranque YA pedía el 17 y la prueba no tronaba)
+    s.abrir.mockResolvedValue(base({ fecha: '2026-12-23' }));
+    render(<PedidoVivo />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Pasteles del jueves' }));
+    await waitFor(() => expect(s.abrir).toHaveBeenLastCalledWith('2026-12-24'));
+  });
+
+  it('sin jueves no hay pestaña Pasteles', async () => {
+    s.abrir.mockResolvedValue(base());
+    render(<PedidoVivo />);
+    await screen.findByRole('tab', { name: 'Bolillo' });
+    expect(screen.queryByRole('tab', { name: 'Pasteles' })).toBeNull();
+  });
+
+  it('jueves: «Pasteles» enseña SOLO la sección PASTELES y manda los pasteles', async () => {
+    s.abrir.mockResolvedValue(base({ partes: { bolillo: parte(), pasteles: parte({ cierre: '20:00', seccion: 'PASTELES' }) } }));
+    s.enviarParte.mockResolvedValue(undefined);
+    render(<PedidoVivo />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Pasteles' }));
+    expect(await screen.findByLabelText('PASTEL OREO DELI')).toBeInTheDocument();
+    expect(screen.queryByLabelText('MANTECADA DELI')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar pasteles' }));
+    const botones = await screen.findAllByText('Enviar pasteles');
+    fireEvent.click(botones[botones.length - 1]);
+    await waitFor(() => expect(s.enviarParte).toHaveBeenCalledWith('2026-12-01', 'pasteles'));
+  });
+
+  it('pasteles cerrados (fuera del miércoles): en la rejilla no se teclean, el resto sí', async () => {
+    s.abrir.mockResolvedValue(base({ partes: { bolillo: parte(), pasteles: parte({ abierta: false, cierre: '20:00', seccion: 'PASTELES' }) } }));
+    render(<PedidoVivo />);
+    await screen.findByLabelText('MANTECADA DELI');
+    expect(screen.queryByLabelText('PASTEL OREO DELI')).toBeNull();
+  });
+});
+
 describe('PedidoVivo — sin conexión: pendiente y reintento solo', () => {
   const guardada = { fecha: '2026-12-01', destino: 'DELI', item_code: '1001', piezas: 7, total: 70, pedido: 'PED-1', usuario: 'luis' };
   const conStatus = (msg: string, status: number) => Object.assign(new Error(msg), { status });

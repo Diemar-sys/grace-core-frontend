@@ -1,6 +1,7 @@
 // PURO: arma las secciones de la rejilla (como los bloques de la pestaña PRODUCCIÓN) en una pasada O(n).
 import { hoyISO } from '../../../compartido/utils/hora';
-import type { CeldaGuardada, PanPedido, Presencia, Rejilla } from './frappePedidoVivo';
+import type { AvisoTanda, CeldaGuardada, PanPedido, Parte, Presencia, Rejilla } from './frappePedidoVivo';
+import { aplicarTanda } from './tandasBolillo';
 
 export interface Seccion { nombre: string; panes: PanPedido[] }
 
@@ -26,14 +27,35 @@ export function piezasDeTexto(texto: string): number | null {
 
 /** Una celda guardada (mía o de otro, por socket) sobre la rejilla. O(1): solo copia la columna de ese destino. */
 export function aplicarCelda(g: Rejilla, c: CeldaGuardada): Rejilla {
+  const cambio = (g.piezas[c.destino]?.[c.item_code] ?? 0) !== c.piezas;
+  // 16-dic: un pastel del jueves que cambia prende también `pasteles_pendiente` (el servidor igual): sin esto, mandado y
+  // corregido, «Mandar corrección» no aparecía hasta recargar. O(panes) por celda guardada, no por tecla.
+  const sec = g.partes?.pasteles?.seccion;
+  const base = cambio && sec && g.panes.find(p => p.item_code === c.item_code)?.seccion === sec ? marcarParte(g, 'pasteles') : g;
   return {
-    ...g, pedido: c.pedido,
+    ...base, pedido: c.pedido,
     // = `pendiente_envio` del servidor: cualquier cambio de piezas lo prende; solo un envío lo apaga
-    pendiente: g.pendiente || (g.piezas[c.destino]?.[c.item_code] ?? 0) !== c.piezas,
+    pendiente: g.pendiente || cambio,
     piezas: { ...g.piezas, [c.destino]: { ...g.piezas[c.destino], [c.item_code]: c.piezas } },
     // sin `total` = columna ajena: su $ no se ve (el servidor no lo manda), así que tampoco se inventa
     totales: c.total === undefined ? g.totales : { ...g.totales, [c.destino]: c.total },
   };
+}
+
+/** PURO (16-dic): «cambió desde el último envío» de una parte (= `<parte>_pendiente` del servidor). Solo un envío lo
+ *  apaga (relee). Sin esa parte ese día, igual. */
+export function marcarParte(g: Rejilla, parte: Parte): Rejilla {
+  const p = g.partes?.[parte];
+  if (!p || p.pendiente || !g.partes) return g;
+  return { ...g, partes: { ...g.partes, [parte]: { ...p, pendiente: true } } };
+}
+
+/** PURO (16-dic): una tanda guardada (por mí o por socket) entra al bolillo y, si cambió, prende `bolillo_pendiente`. */
+export function aplicarAvisoTanda(g: Rejilla, a: Pick<AvisoTanda, 'destino' | 'tanda' | 'item_code' | 'piezas'>): Rejilla {
+  if (!g.bolillo) return g;
+  const antes = g.bolillo.destinos.find(d => d.destino === a.destino)?.tandas.find(t => t.tanda === a.tanda)?.piezas[a.item_code] ?? 0;
+  const con = { ...g, bolillo: aplicarTanda(g.bolillo, a) };
+  return antes !== a.piezas ? marcarParte(con, 'bolillo') : con;
 }
 
 /** CHAROLAS · PIEZAS de un pan (04-dic): 80 de 12 → [6, 8]; 60 de 12 → [5, 0]. Sin charola (1, vacío o 0: pasteles,
@@ -138,6 +160,26 @@ export function textoEstado(g: Estado): string {
   if (g.enviado && g.pendiente) return `Mandado ${quien} · con cambios SIN MANDAR`;
   if (g.enviado) return g.reabierto ? `Reabierto · mandado ${quien}` : `Mandado ${quien} · se corrige hasta las ${HORA_CIERRE}`;
   return g.reabierto ? 'Reabierto · falta Guardar y enviar' : g.pedido ? 'Abierto' : 'Sin capturar';
+}
+
+/** PURO (16-dic): los pasteles del jueves se piden el MIÉRCOLES en la mañana, cuando la pantalla todavía enseña el pedido
+ *  del miércoles (`diaDelPedido`: antes de las 9 = hoy). Por eso el miércoles también lleva la pestaña, que salta al jueves.
+ *  Mediodía local: sin cambio de día por zona horaria. */
+export const esMiercoles = (fecha: string) => new Date(`${fecha}T12:00:00`).getDay() === 3;
+export function diaSiguiente(fecha: string): string {
+  const d = new Date(`${fecha}T12:00:00`);
+  d.setDate(d.getDate() + 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** PURO (16-dic): la píldora de bolillo / pasteles. La hora es la del servidor (`cierre`, del día anterior). */
+export function textoParte(p: { abierta: boolean; cierre: string; enviado: boolean; enviado_a: string | null;
+  enviado_por: string | null; pendiente: boolean }): string {
+  const quien = `${p.enviado_a ?? ''} · ${p.enviado_por ?? ''}`;
+  if (!p.abierta) return p.enviado ? `Cerrado · mandado ${quien}` : `Cerrado (${p.cierre})`;
+  if (p.enviado && p.pendiente) return `Mandado ${quien} · con cambios SIN MANDAR`;
+  if (p.enviado) return `Mandado ${quien} · se corrige hasta las ${p.cierre}`;
+  return `Sin mandar · a las ${p.cierre} sale solo`;
 }
 
 const PASOS: Record<string, [number, number]> = {
