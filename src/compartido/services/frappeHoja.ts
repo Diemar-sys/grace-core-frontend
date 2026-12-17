@@ -46,7 +46,11 @@ export interface Hoja {
   /** 09-nov: el LLEGÓ ya no cierra a las 19:00; lo cierra Luis. Regla y permiso del servidor. */
   llegada_cerrada?: boolean;
   puede_cerrar_llegada?: boolean;
+  /** 17-dic: por pan con tope (dulce, repostería, panquelería): lo que salió (null = sin capturar) y lo ENVIADO entre
+   *  todos los destinos. Vacío antes de la fecha de arranque. Llega en vivo por `hoja_existencia`. */
+  existencia?: Record<string, Existencia>;
 }
+export interface Existencia { realizadas: number | null; enviado: number }
 export interface DestinoDia {
   destino: string; grupo: string; camioneta: boolean; total: number; comision: number; se_debe: number;
   descuento?: number;
@@ -142,6 +146,8 @@ class HojaService extends FrappeBase {
     return res.message;
   }
   destinos(fecha: string) { return this._get<DestinoDia[]>('destinos', { fecha }); }
+  /** 17-dic: ¿la sesión ve la pestaña «Producción realizada»? (Héctor, Luis, Diemar; el servidor decide) */
+  puedeRealizado() { return this._get<boolean>('puede_realizado', {}); }
   deudores() { return this._get<DeudorHoja[]>('deudores', {}); }
   /** Reportes → Camionetas (10-nov): venta y gastos por camioneta y día. Solo Gerente. */
   rentabilidadCamionetas(desde: string, hasta: string) {

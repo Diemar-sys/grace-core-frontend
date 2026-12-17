@@ -8,12 +8,13 @@ import { imprimirTicketHoja } from '../../../compartido/services/printService';
 
 vi.mock('../../../app/Layout', () => ({ default: ({ children }: any) => <div>{children}</div> }));
 vi.mock('./EstadoCuentaHoja', () => ({ default: () => <div>VISTA ESTADO DE CUENTA</div> }));
+vi.mock('../pedido-vivo/Realizado', () => ({ default: ({ fecha }: any) => <div>VISTA REALIZADO {fecha}</div> }));
 vi.mock('./VistaBolillo', () => ({ default: ({ fecha, destino }: any) => <div>VISTA BOLILLO {fecha} {destino}</div> }));
 vi.mock('../../../compartido/services/printService', () => ({ imprimirTicketHoja: vi.fn() }));
 vi.mock('../../../compartido/services/frappeHoja', () => ({
   hojaService: { destinos: vi.fn(), hoja: vi.fn(), guardar: vi.fn(), confirmar: vi.fn(),
     confirmarEnvio: vi.fn(), reabrirEnvio: vi.fn(), guardarMerma: vi.fn(), guardarTodo: vi.fn(), corregir: vi.fn(),
-    panesParaAgregar: vi.fn(), agregarPan: vi.fn(), cerrarLlegada: vi.fn(), reabrirLlegada: vi.fn() },
+    panesParaAgregar: vi.fn(), agregarPan: vi.fn(), cerrarLlegada: vi.fn(), reabrirLlegada: vi.fn(), puedeRealizado: vi.fn() },
 }));
 
 // IndexedDB en memoria: sobrevive al desmontar (la «recarga» de los tests del borrador)
@@ -43,6 +44,7 @@ const elegir = async (destino: string) => {
 describe('HojaDelDia — cableado', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    s.puedeRealizado.mockResolvedValue(false);
     almacen.clear();
     s.destinos.mockResolvedValue([{ destino: 'DELI', grupo: 'CLIENTES', camioneta: false, total: 0, comision: 0, se_debe: 0, estado: 'sin_capturar', factura: null }]);
   });
@@ -765,6 +767,53 @@ describe('HojaDelDia — cableado', () => {
     expect(screen.getByLabelText('Enviado CONCHAS')).toHaveValue(60);     // ENVIADO no se pisa
   });
 
+  it('🔴 17-dic: pestaña «Producción realizada» solo si el servidor dice que sí, con la MISMA fecha de la Hoja', async () => {
+    s.puedeRealizado.mockResolvedValue(true);
+    const { unmount, container } = render(<MemoryRouter><HojaDelDia /></MemoryRouter>);
+    fireEvent.change(container.querySelector('input[type="date"]')!, { target: { value: '2026-12-18' } });
+    fireEvent.click(await screen.findByRole('tab', { name: 'Producción realizada' }));
+    expect(screen.getByText('VISTA REALIZADO 2026-12-18')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Destino')).toBeNull();               // la captura se va mientras tanto
+    unmount();
+    s.puedeRealizado.mockResolvedValue(false);
+    render(<MemoryRouter><HojaDelDia /></MemoryRouter>);
+    await waitFor(() => expect(s.puedeRealizado).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole('tab', { name: 'Producción realizada' })).toBeNull();
+  });
+
+  it('🔴 17-dic: al pararse en el ENVIADO sale «Ex:N», baja al teclear y se mueve con el socket; fuera, se va', async () => {
+    // salieron 50; entre todos ya se mandaron 30, de ellos 10 son de ESTE destino → para él quedan 50 − 20 = 30
+    s.hoja.mockResolvedValue({ ...hoja(), sitio: 'bakedata.local', clave_destino: 'DELI',
+      renglones: [{ ...R, enviado: 10 }], existencia: { '1047': { realizadas: 50, enviado: 30 } } });
+    render(<MemoryRouter><HojaDelDia /></MemoryRouter>);
+    await elegir('DELI');
+    const input = await screen.findByLabelText('Enviado CONCHAS');
+    expect(screen.queryByRole('status')).toBeNull();
+    fireEvent.focus(input);
+    expect(screen.getByRole('status')).toHaveTextContent('Ex:20');      // 50 − 20 de los demás − 10 de aquí
+    fireEvent.change(input, { target: { value: '25' } });
+    expect(screen.getByRole('status')).toHaveTextContent('Ex:5');
+    await waitFor(() => expect(socket.oyentes).not.toBeNull());
+    const fecha = s.hoja.mock.calls[0][0];
+    act(() => socket.oyentes.alEvento('hoja_existencia', { fecha, enviado: { '1047': 40 } }));   // otro mandó 10 más
+    expect(screen.getByRole('status')).toHaveTextContent('Ex:-5');
+    expect(screen.getByRole('status')).toHaveClass('hoja-quedan--falta');
+    act(() => socket.oyentes.alEvento('hoja_existencia', { fecha: '2000-01-01', realizadas: { '1047': 999 } }));
+    expect(screen.getByRole('status')).toHaveTextContent('Ex:-5');      // otro día no
+    act(() => socket.oyentes.alEvento('hoja_existencia', { fecha, realizadas: { '1047': 60 } }));
+    expect(screen.getByRole('status')).toHaveTextContent('Ex:5');
+    fireEvent.blur(input);
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('17-dic: sin realizadas capturadas dice «Ex:—»; sin existencia (pan sin tope) no dice nada', async () => {
+    s.hoja.mockResolvedValue({ ...hoja(), existencia: { '1047': { realizadas: null, enviado: 0 } } });
+    render(<MemoryRouter><HojaDelDia /></MemoryRouter>);
+    await elegir('DELI');
+    fireEvent.focus(await screen.findByLabelText('Enviado CONCHAS'));
+    expect(screen.getByRole('status')).toHaveTextContent('Ex:—');
+  });
+
   // 29-oct: lo que el destino anota en Mi cuenta aparece sin recargar; ENVIADO no se pisa
   it('🔴 LLEGÓ se relee cada minuto y solo copia LLEGÓ', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -799,6 +848,7 @@ describe('HojaDelDia — lo tecleado sin guardar (25-sep)', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+    s.puedeRealizado.mockResolvedValue(false);
     almacen.clear();
     s.destinos.mockResolvedValue([dia('DELI'), dia('ZAKIA')]);
     s.hoja.mockImplementation(async (_f: string, destino: string) => ({ ...hoja(), destino }));
@@ -875,6 +925,7 @@ describe('HojaDelDia — Guardar todo (25-sep)', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+    s.puedeRealizado.mockResolvedValue(false);
     almacen.clear();
     s.hoja.mockImplementation(async (_f: string, destino: string) => ({ ...hoja(), destino }));
   });
@@ -941,6 +992,7 @@ describe('HojaDelDia — Guardar todo (25-sep)', () => {
 describe('HojaDelDia — sin conexión al guardar (2b)', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    s.puedeRealizado.mockResolvedValue(false);
     almacen.clear();
     s.destinos.mockResolvedValue([{ destino: 'DELI', grupo: 'CLIENTES', camioneta: false, total: 0, comision: 0, se_debe: 0, estado: 'sin_capturar', factura: null }]);
     s.hoja.mockResolvedValue(hoja());

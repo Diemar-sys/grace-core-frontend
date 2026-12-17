@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { bloquesDeHoja, cambiosEnviado, columnasDeHoja, conDescuento, conPedidoVivo, totalCapturado } from './hojaDia';
+import { bloquesDeHoja, cambiosEnviado, columnasDeHoja, conDescuento, conExistencia, conPedidoVivo, quedanDe, totalCapturado } from './hojaDia';
 import type { Hoja, RenglonHoja } from '../services/frappeHoja';
 
 const r = (item_code: string, categoria: string, enviado: number, precio: number): RenglonHoja => ({
@@ -251,5 +251,23 @@ describe('conPedidoVivo — el PEDIDO cambia en la Hoja por socket (11-dic)', ()
 
   it('pan que la Hoja no trae → null (releer completa)', () => {
     expect(conPedidoVivo(hoja(), { clave_destino: 'PBOSQUE', item_code: 'NUEVO', piezas: 5 })).toBeNull();
+  });
+});
+
+
+describe('17-dic: existencia de producción realizada', () => {
+  const base = { destino: 'DELI', camioneta: false, etapa: '' as const, renglones: [], total: 0, comision: 0, se_debe: 0,
+    a_favor: 0, factura: null, existencia: { A: { realizadas: 50, enviado: 30 }, B: { realizadas: null, enviado: 0 } } };
+  it('conExistencia aplica solo panes con tope y sin cambios devuelve la misma hoja', () => {
+    expect(conExistencia(base, { fecha: 'x', enviado: { Z: 9 } })).toBe(base);
+    const h = conExistencia(base, { fecha: 'x', enviado: { A: 35 }, realizadas: { B: 12 } });
+    expect(h.existencia).toEqual({ A: { realizadas: 50, enviado: 35 }, B: { realizadas: 12, enviado: 0 } });
+    expect(base.existencia.A.enviado).toBe(30);                          // no muta la anterior
+  });
+  it('quedanDe: lo de los demás es total − lo guardado aquí', () => {
+    expect(quedanDe({ realizadas: 50, enviado: 30 }, 10, 10)).toBe(20);
+    expect(quedanDe({ realizadas: 50, enviado: 30 }, 10, 31)).toBe(-1);
+    expect(quedanDe({ realizadas: null, enviado: 0 }, 0, 0)).toBe('sin');
+    expect(quedanDe(undefined, 0, 5)).toBeNull();
   });
 });

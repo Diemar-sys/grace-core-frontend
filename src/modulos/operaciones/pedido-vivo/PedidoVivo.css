@@ -209,3 +209,15 @@ thead .pv-clave { color: var(--tv-cream); }
 /* el Bolillo tiene UN renglón de encabezado (sin el de grupos): va pegado arriba, no a 1.75rem; nombres más grandes */
 .pv-bolillo .pv-destinos th { top: 0; font-size: .8rem; padding: .7rem .7rem; }
 .pv-bolillo .pv-destinos th small { font-size: .7rem; }
+
+/* 17-dic: Producción realizada (/realizado). Misma tarjeta y tabla que la rejilla; números a la derecha. */
+.rz-num { text-align: right !important; padding: 0 .7rem !important; font-family: var(--tv-mono); font-variant-numeric: tabular-nums; }
+.rz-tabla .pv-celda { min-width: 6rem; }
+/* una sola fila de encabezado: pegada arriba (la rejilla tiene dos y la segunda va a 1.75rem) */
+.rz-tabla .pv-destinos th { top: 0; }
+/* tablet: renglones y casillas para el dedo, números grandes */
+.rz-tabla { font-size: .95rem; }
+.rz-tabla tbody tr:not(.pv-seccion) td { height: 2.9rem; }
+.rz-tabla .pv-celda input { font-size: 1.1rem; font-weight: 700; height: 100%; }
+.rz-tabla .pv-producto { min-width: 13rem; }
+.rz-tabla .dif { font-size: 1rem; }

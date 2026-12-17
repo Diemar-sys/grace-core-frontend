@@ -1,6 +1,6 @@
 // Lógica PURA de la Hoja del día. Lo tecleado son cadenas (lección del 04-sep):
 // se convierten aquí, no en el input.
-import type { DestinoDia, Hoja, RenglonHoja } from '../services/frappeHoja';
+import type { DestinoDia, Existencia, Hoja, RenglonHoja } from '../services/frappeHoja';
 import { cantidad } from './cierreRuta';
 
 export { cantidad };
@@ -252,4 +252,30 @@ export function ajustesALoQueLlego(renglones: RenglonHoja[], captura: Record<str
     if (r.llego !== enviado) ajustes.push({ item_code: r.item_code, llego: r.llego });
   }
   return ajustes;
+}
+
+
+/** 17-dic: aviso en vivo (`hoja_existencia`): alguien guardó ENVIADO o capturó realizadas. Trae los números nuevos por
+ *  pan; solo se aplican los panes que esta hoja ya trae con tope. O(cambios); sin cambios devuelve la MISMA hoja. */
+export interface AvisoExistencia { fecha: string; enviado?: Record<string, number>; realizadas?: Record<string, number> }
+export function conExistencia(hoja: Hoja, aviso: AvisoExistencia): Hoja {
+  const actual = hoja.existencia;
+  if (!actual) return hoja;
+  let nueva: Record<string, Existencia> | null = null;
+  const poner = (item: string, cambio: Partial<Existencia>) => {
+    if (!actual[item]) return;
+    nueva ??= { ...actual };
+    nueva[item] = { ...nueva[item], ...cambio };
+  };
+  for (const [item, n] of Object.entries(aviso.enviado ?? {})) poner(item, { enviado: n });
+  for (const [item, n] of Object.entries(aviso.realizadas ?? {})) poner(item, { realizadas: n });
+  return nueva ? { ...hoja, existencia: nueva } : hoja;
+}
+
+/** 17-dic: cuántas piezas de ese pan quedan por repartir si ESTE destino se lleva `enviadoActual` (lo tecleado).
+ *  Lo enviado de los demás = total − lo guardado aquí. null = pan sin tope; 'sin' = todavía no se captura lo realizado. */
+export function quedanDe(ex: Existencia | undefined, guardadoAqui: number, enviadoActual: number): number | 'sin' | null {
+  if (!ex) return null;
+  if (ex.realizadas === null) return 'sin';
+  return ex.realizadas - (ex.enviado - guardadoAqui) - enviadoActual;
 }

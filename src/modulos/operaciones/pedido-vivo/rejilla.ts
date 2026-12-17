@@ -3,11 +3,11 @@ import { hoyISO } from '../../../compartido/utils/hora';
 import type { AvisoTanda, CeldaGuardada, PanPedido, Parte, Presencia, Rejilla } from './frappePedidoVivo';
 import { aplicarTanda } from './tandasBolillo';
 
-export interface Seccion { nombre: string; panes: PanPedido[] }
+export interface Seccion<T = PanPedido> { nombre: string; panes: T[] }
 
 /** Agrupa por sección respetando el orden en que llegan (el `orden` del Excel ya viene del servidor). */
-export function agruparPorSeccion(panes: PanPedido[]): Seccion[] {
-  const porNombre = new Map<string, Seccion>();
+export function agruparPorSeccion<T extends Pick<PanPedido, 'seccion'> = PanPedido>(panes: T[]): Seccion<T>[] {
+  const porNombre = new Map<string, Seccion<T>>();
   for (const p of panes) {
     const nombre = p.seccion || 'OTROS';
     let s = porNombre.get(nombre);

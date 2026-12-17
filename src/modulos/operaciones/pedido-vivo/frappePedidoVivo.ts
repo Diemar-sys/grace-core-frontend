@@ -49,6 +49,17 @@ export interface CeldaGuardada {
 /** Latido de presencia que llega por socket: `celda` = `destino|item` o vacío (está en la pantalla, en ninguna celda). */
 export interface Presencia { fecha: string; usuario: string; nombre: string; celda: string }
 
+/** 17-dic: «Producción realizada». Un pan de dulce/repostería/panquelería: lo que DEBEN sacar (Σ pedido de todos los
+ *  destinos), lo que salió (`realizadas`, null = sin capturar) y lo ya ENVIADO en la Hoja. Lo decide el servidor. */
+export interface PanRealizado {
+  item_code: string; producto: string; seccion: string | null; por_charola: number;
+  deben: number; realizadas: number | null; enviado: number; capturado_por: string | null; capturado_a: string | null;
+}
+export interface HojaRealizado { fecha: string; pedido: string | null; tope: boolean; panes: PanRealizado[]; sitio?: string }
+export interface RealizadoGuardado {
+  fecha: string; item_code: string; realizadas: number; enviado: number; capturado_por: string; capturado_a: string;
+}
+
 /** PDF de las hojas de producción por sucursal (formato del Drive, solo lo pedido). El navegador manda la cookie. */
 export const urlHojas = (fecha: string) => `${RUTA}.imprimir?fecha=${encodeURIComponent(fecha)}`;
 
@@ -95,6 +106,21 @@ class FrappePedidoVivoService extends FrappeBase {
   async reabrir(fecha: string): Promise<void> {
     const r = await this._fetch(`${RUTA}.reabrir`, { method: 'POST', body: JSON.stringify({ fecha }) });
     if (!r) throw new Error('Sin conexión con el servidor.');
+  }
+
+  async abrirRealizado(fecha: string): Promise<HojaRealizado> {
+    const r = await this._fetch(`${RUTA}.abrir_realizado`, { method: 'POST', body: JSON.stringify({ fecha }) });
+    if (!r) throw new Error('Sin conexión con el servidor.');
+    return r.message;
+  }
+
+  /** Una casilla de «Realizado». El servidor no deja bajarla de lo ya mandado. */
+  async guardarRealizado(fecha: string, item_code: string, piezas: number): Promise<RealizadoGuardado> {
+    const r = await this._fetch(`${RUTA}.guardar_realizado`, {
+      method: 'POST', body: JSON.stringify({ fecha, item_code, piezas }),
+    });
+    if (!r) throw new Error('Sin conexión con el servidor.');
+    return r.message;
   }
 
   /** «Estoy aquí» (cada 10 s y al cambiar de celda). Si falla no pasa nada: el siguiente latido lo repone. */

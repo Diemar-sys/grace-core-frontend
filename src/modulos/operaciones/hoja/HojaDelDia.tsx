@@ -11,14 +11,15 @@ import ModalError from '../../../compartido/components/modals/ModalError';
 import EstadoCuentaHoja from './EstadoCuentaHoja';
 import VistaBolillo from './VistaBolillo';
 import AgregarPan from './AgregarPan';
+import Realizado from '../pedido-vivo/Realizado';
 import { hoyISO, horaLocal } from '../../../compartido/utils/hora';
 import { imprimirTicketHoja } from '../../../compartido/services/printService';
 import { hojaService, type DestinoDia, type Hoja } from '../../../compartido/services/frappeHoja';
 import useBorradorLocal from '../../../compartido/hooks/useBorradorLocal';
 import useAvisoSinGuardar, { haySinGuardar } from './useAvisoSinGuardar';
 import {
-  ajustesALoQueLlego, bloquesDeHoja, cambiosEnviado, cambiosPaso3, cantidad, columnasDeHoja, conDescuento, conLlegadas, conPedidoVivo, conTecleado, estadoEnviado, rondaPorGuardar, sinTecleado, ticketDeHoja, totalCapturado, totalesPorDepartamento,
-  type BorradorHoja, type CampoHoja, type CeldaPedidoVivo,
+  ajustesALoQueLlego, bloquesDeHoja, conExistencia, quedanDe, cambiosEnviado, cambiosPaso3, cantidad, columnasDeHoja, conDescuento, conLlegadas, conPedidoVivo, conTecleado, estadoEnviado, rondaPorGuardar, sinTecleado, ticketDeHoja, totalCapturado, totalesPorDepartamento,
+  type AvisoExistencia, type BorradorHoja, type CampoHoja, type CeldaPedidoVivo,
 } from '../../../compartido/utils/hojaDia';
 import { escucharRealtime } from '../pedido-vivo/realtime';
 import { esFallaTransitoria } from '../../../compartido/utils/errorFrappe';
@@ -51,12 +52,17 @@ export default function HojaDelDia() {
   const [elegido, setElegido] = useState('');
   // dos vistas en la misma pantalla (Diemar 23-sep): capturar el día, o el estado de cuenta
   // `/hoja?vista=estado` (tarjeta de Reportes) abre directo en el estado de cuenta
-  const [vista, setVista] = useState<'captura' | 'estado'>(
+  const [vista, setVista] = useState<'captura' | 'estado' | 'realizado'>(
     () => (new URLSearchParams(window.location.search).get('vista') === 'estado' ? 'estado' : 'captura'));
   // 08-oct: la captura del día, o el bolillo por tandas (selector junto a la fecha)
   const [modo, setModo] = useState<'captura' | 'bolillo'>('captura');
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  // 17-dic: el pan donde está el cursor del ENVIADO → «Ex:N» arriba de él
+  const [focoPan, setFocoPan] = useState('');
+  // 17-dic: pestaña «Producción realizada» (misma fecha que la captura); quién la ve lo dice el servidor
+  const [puedeRealizado, setPuedeRealizado] = useState(false);
+  useEffect(() => { hojaService.puedeRealizado().then(v => setPuedeRealizado(v === true), () => setPuedeRealizado(false)); }, []);
   // 29-oct: buscador de pan; solo filtra lo que se pinta (guardar/cobrar usan todo)
   const [busqueda, setBusqueda] = useState('');
   const buscado = normalizarBusqueda(busqueda);
@@ -151,6 +157,8 @@ export default function HojaDelDia() {
           if (h?.con_llegada && h.clave_destino && (datos as { clave_destino?: string }).clave_destino === h.clave_destino) releerLlegadas.current();
           return;
         }
+        // 17-dic: alguien guardó ENVIADO o capturó realizadas → «quedan» al día sin releer
+        if (evento === 'hoja_existencia') { setHoja(cur => (cur ? conExistencia(cur, datos as AvisoExistencia) : cur)); return; }
         if (evento !== 'pedido_celda') return;
         const celda = datos as CeldaPedidoVivo;
         if (!h || h.destino !== destinoVivo) return;
@@ -400,6 +408,13 @@ export default function HojaDelDia() {
               className={`hoja-tab${vista === 'estado' ? ' hoja-tab--activa' : ''}`} onClick={() => setVista('estado')}>
               Estado de cuenta
             </button>
+            {/* 17-dic: Héctor captura lo que salió sin salir de la Hoja (el permiso lo dice el servidor) */}
+            {puedeRealizado && (
+              <button type="button" role="tab" aria-selected={vista === 'realizado'}
+                className={`hoja-tab${vista === 'realizado' ? ' hoja-tab--activa' : ''}`} onClick={() => setVista('realizado')}>
+                Producción realizada
+              </button>
+            )}
           </div>
         </header>
 
@@ -448,6 +463,7 @@ export default function HojaDelDia() {
         )}
 
         {vista === 'estado' && <EstadoCuentaHoja />}
+        {vista === 'realizado' && <Realizado fecha={fecha} onFecha={setFecha} />}
 
         {/* 08-oct: solo el bolillo del destino elegido */}
         {vista === 'captura' && modo === 'bolillo' && <VistaBolillo fecha={fecha} destino={elegido} />}
@@ -531,7 +547,19 @@ export default function HojaDelDia() {
                                       value={captura[r.item_code] ?? String(r.enviado)}
                                       disabled={enviadoFijo || ocupado || r.de_bolillo}
                                       onChange={e => setBorrador(b => conTecleado(b, fecha, hoja.destino, 'enviado', r.item_code, e.target.value))}
+                                      onFocus={() => setFocoPan(r.item_code)}
+                                      onBlur={() => setFocoPan('')}
                                     />
+                                    {focoPan === r.item_code && (() => {
+                                      const q = quedanDe(hoja.existencia?.[r.item_code], r.enviado, enviadoActual);
+                                      if (q === null) return null;
+                                      return (
+                                        <span className={'hoja-quedan' + (q === 'sin' || q < 0 ? ' hoja-quedan--falta' : '')} role="status"
+                                          title={q === 'sin' ? 'Existencia: todavía no se captura lo realizado' : 'Existencia: lo que queda por repartir'}>
+                                          {q === 'sin' ? 'Ex:—' : `Ex:${q}`}
+                                        </span>
+                                      );
+                                    })()}
                                     </div>
                                   </td>
                                   {/* 20-oct: LLEGÓ lo anota el destino en Mi cuenta; aquí solo se ve. Contra lo
