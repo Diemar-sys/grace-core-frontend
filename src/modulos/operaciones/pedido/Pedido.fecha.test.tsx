@@ -7,17 +7,14 @@ import { pedidoService } from '../../../compartido/services/frappePedido';
 vi.mock('../../../app/Layout', () => ({ default: ({ children }: any) => <div>{children}</div> }));
 vi.mock('../../../compartido/services/frappePedido', () => ({
   pedidoService: { previsualizar: vi.fn(), importar: vi.fn(), hayPedido: vi.fn(), destinatarios: vi.fn(), quitar: vi.fn(),
-    enviar: vi.fn(), buscarEnDrive: vi.fn(),
-    estadoDrive: vi.fn(() => Promise.resolve({ configurado: false })) },
+    enviar: vi.fn() },
   leerBase64: vi.fn().mockResolvedValue('YmFzZTY0'),
   urlPdfPedido: () => '#',
 }));
 
 const s = vi.mocked(pedidoService);
 const previa = (fecha: string | null) => ({ fecha, hojas: [], cuadre: null, grupos: {}, ordenGrupos: [] });
-// a mano solo se sube tras «¿Drive no responde?» (06-nov)
 const subir = () => {
-  fireEvent.click(screen.getByRole('button', { name: '¿Drive no responde? Subir archivo' }));
   fireEvent.change(document.getElementById('ped-file')!, {
     target: { files: [new File(['x'], 'PRODUCCIÓN 01 OCTUBRE.xlsx')] },
   });
@@ -106,9 +103,8 @@ describe('Pedido — un Excel por día', () => {
   });
 });
 
-// 06-nov: «Traer de Drive» baja la hoja de la FECHA del campo y la previsualiza como un
-// .xlsx subido; «Importar y mandar» guarda y manda a TODOS; limpio → regresa al panel.
-describe('Pedido — Traer de Drive e Importar y mandar', () => {
+// «Importar y mandar» guarda y manda a TODOS; limpio → regresa al panel (17-dic: sin Drive, se sube el .xlsx).
+describe('Pedido — Importar y mandar', () => {
   const hoja = { pestana: 'P', sugerida: true, es_resumen: false, duplica_a: [], renglones: [], destinos: [], problemas: [], total_piezas: 0 };
   const guardado = { pedido: 'PED-2026-11-06', renglones: 10, destinos: ['P.REAL'], pestanas: ['P'], problemas: [] as any[] };
   const pantalla = () => render(
@@ -118,8 +114,8 @@ describe('Pedido — Traer de Drive e Importar y mandar', () => {
         <Route path="/panel" element={<div>PANEL</div>} />
       </Routes>
     </MemoryRouter>);
-  const traerEImportar = async () => {
-    fireEvent.click(await screen.findByRole('button', { name: 'Traer de Drive' }));
+  const subirEImportar = async () => {
+    subir();
     const btn = await screen.findByRole('button', { name: 'Importar y mandar' });
     await waitFor(() => expect(btn).toBeEnabled());
     fireEvent.click(btn);
@@ -128,27 +124,22 @@ describe('Pedido — Traer de Drive e Importar y mandar', () => {
     vi.clearAllMocks();
     s.hayPedido.mockResolvedValue(false);
     s.destinatarios.mockResolvedValue(['Panaderos', 'Luis']);
-    s.buscarEnDrive.mockResolvedValue({ archivo: 'QUJD', nombre: 'PRODUCCIÓN 06 NOVIEMBRE.xlsx' });
     s.previsualizar.mockResolvedValue({ ...previa('2026-11-06'), hojas: [hoja] });
     s.importar.mockResolvedValue(guardado);
     s.enviar.mockResolvedValue({ enviado_a: 'x', archivo: 'x.pdf', bytes: 1 });
   });
 
-  it('trae la hoja de la FECHA del campo y la previsualiza con su nombre, sin guardar', async () => {
+  it('ya no hay botones de Drive: se sube el archivo directo', async () => {
     pantalla();
-    fireEvent.change(screen.getByLabelText(/Fecha del pedido/), { target: { value: '2026-11-05' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Traer de Drive' }));
-    await screen.findByRole('button', { name: 'Importar y mandar' });
-    expect(s.buscarEnDrive).toHaveBeenCalledWith('2026-11-05');
-    expect(s.previsualizar).toHaveBeenCalledWith('QUJD', 'PRODUCCIÓN 06 NOVIEMBRE.xlsx');
-    expect(s.importar).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: /Drive/ })).toBeNull();
+    expect(document.getElementById('ped-file')).not.toBeNull();
   });
 
   it('limpio: guarda, manda a TODOS y regresa al panel', async () => {
     pantalla();
-    await traerEImportar();
+    await subirEImportar();
     await screen.findByText('PANEL', {}, { timeout: 3000 });
-    expect(s.importar).toHaveBeenCalledWith('QUJD', 'PRODUCCIÓN 06 NOVIEMBRE.xlsx', '2026-11-06', ['P']);
+    expect(s.importar).toHaveBeenCalledWith('YmFzZTY0', 'PRODUCCIÓN 01 OCTUBRE.xlsx', '2026-11-06', ['P']);
     expect(s.enviar).toHaveBeenCalledWith('2026-11-06', 'Panaderos');
     expect(s.enviar).toHaveBeenCalledWith('2026-11-06', 'Luis');
   });
@@ -159,7 +150,7 @@ describe('Pedido — Traer de Drive e Importar y mandar', () => {
       return { enviado_a: d!, archivo: 'x.pdf', bytes: 1 };
     });
     pantalla();
-    await traerEImportar();
+    await subirEImportar();
     await screen.findByText('⚠️ NO salió a: Luis');
     await new Promise((ok) => setTimeout(ok, 1700));
     expect(screen.queryByText('PANEL')).toBeNull();
@@ -168,18 +159,10 @@ describe('Pedido — Traer de Drive e Importar y mandar', () => {
   it('🔴 con renglones fuera por su clave: se queda para que se vean', async () => {
     s.importar.mockResolvedValue({ ...guardado, problemas: [{ clave: 'X', producto: 'X', motivo: 'no existe' }] });
     pantalla();
-    await traerEImportar();
+    await subirEImportar();
     // 12-nov: con la suite completa el import tardaba más del segundo que espera findBy (1 de cada ~3 corridas).
     await screen.findByText(/renglones quedaron fuera/, {}, { timeout: 5000 });
     await new Promise((ok) => setTimeout(ok, 1700));
     expect(screen.queryByText('PANEL')).toBeNull();
-  });
-
-  it('Drive sin hoja de esa fecha: muestra el error y no previsualiza nada', async () => {
-    s.buscarEnDrive.mockRejectedValue(new Error('No encontré en Drive una hoja con la FECHA 2026-11-06.'));
-    pantalla();
-    fireEvent.click(await screen.findByRole('button', { name: 'Traer de Drive' }));
-    await screen.findByText('No encontré en Drive una hoja con la FECHA 2026-11-06.');
-    expect(s.previsualizar).not.toHaveBeenCalled();
   });
 });

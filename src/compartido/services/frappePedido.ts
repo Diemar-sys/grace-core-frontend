@@ -1,6 +1,6 @@
 /**
  * FrappePedidoService
- * Importa el pedido diario desde la hoja de Google Drive del jefe.
+ * Importa el pedido diario desde el Excel de producción (respaldo del pedido en vivo).
  *
  * Se manda el archivo completo en base64: un .xlsx trae las ~11 pestañas de una
  * vez, que es lo que se quiere (el .csv solo exporta la pestaña abierta). Todo
@@ -171,15 +171,6 @@ export interface Cuadre {
 }
 
 const RUTA = '/api/method/gestion_panaderia.api.pedido_api';
-const RUTA_DRIVE = '/api/method/gestion_panaderia.api.pedido_drive';
-
-export interface EstadoDrive {
-  activo: boolean;
-  cambio_por: string | null;
-  cambio_cuando: string | null;
-  puede_cambiar: boolean;
-  configurado: boolean;
-}
 
 /**
  * Rellena lo que el servidor pudo no mandar.
@@ -326,30 +317,6 @@ class FrappePedidoService extends FrappeBase {
     });
     if (!r) throw new Error('Sin conexión con el servidor.');
     return r.message as { quitado: string };
-  }
-
-  /** Carga automática desde Drive: switch, quién lo movió y si el servidor está configurado. */
-  async estadoDrive(): Promise<EstadoDrive> {
-    const r = await this._fetch(`${RUTA_DRIVE}.estado`, { method: 'POST', body: '{}' });
-    if (!r) throw new Error('Sin conexión con el servidor.');
-    return r.message as EstadoDrive;
-  }
-
-  /** Prende/apaga la carga automática (solo Gerente; el servidor lo revisa). */
-  async cambiarDrive(activo: boolean): Promise<EstadoDrive> {
-    const r = await this._fetch(`${RUTA_DRIVE}.cambiar`, {
-      method: 'POST',
-      body: JSON.stringify({ activo: activo ? 1 : 0 }),
-    });
-    if (!r) throw new Error('Sin conexión con el servidor.');
-    return r.message as EstadoDrive;
-  }
-
-  /** «Traer de Drive»: la hoja de esa fecha en base64, SIN guardar (se previsualiza como un .xlsx). */
-  async buscarEnDrive(fecha: string) {
-    const r = await this._fetch(`${RUTA_DRIVE}.buscar`, { method: 'POST', body: JSON.stringify({ fecha }) });
-    if (!r) throw new Error('Sin conexión con el servidor.');
-    return r.message as { archivo: string; nombre: string };
   }
 
   /** Guarda el pedido del día con las pestañas elegidas. */

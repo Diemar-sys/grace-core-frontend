@@ -160,7 +160,7 @@ export default function ConsultaPedido() {
         <div className="ped-card">
           <p className="ped-nota">
             Todavía no hay ningún pedido guardado. Se guardan en{' '}
-            <strong>Operaciones → Pedido del día</strong>, importando la hoja de Drive.
+            <strong>Operaciones → Pedido en vivo</strong> (o, de respaldo, importando el Excel en Pedido del día).
           </p>
         </div>
       )}

@@ -265,13 +265,12 @@ Tests: `rejilla.test.ts`, `realizado.test.ts`, `realtime.test.ts`, `tandasBolill
 
 | Archivo | Qué es |
 |---|---|
-| `CargaDrive.tsx` | Tarjeta «Carga automática» de Pedido: solo el switch (visible si `puede_cambiar`) y último cambio. Sin carpeta configurada no se pinta. Reglas en `pedido_drive.py`. |
 | `charolas.ts` | Piezas → «N char + M pz», espejo de `_charolas` del backend. |
 | `gruposDestino.ts` | Ordena destinos por grupo y arma los tramos del encabezado del pedido. |
-| `Pedido.jsx` | La hoja del día: «Traer de Drive» (o, si Drive no responde, subir .xlsx a mano) → previsualiza → «Importar y mandar» (Telegram); limpio y enviado → regresa a Operaciones. Fecha la dice el Excel. Un Excel por día; «Quitar» borra el guardado. Abajo, tarjeta `CargaDrive`. |
+| `Pedido.jsx` | RESPALDO del pedido en vivo (sin internet o si en vivo falla): subir el .xlsx de producción → previsualiza → «Importar y mandar» (Telegram); limpio y enviado → regresa a Operaciones. Fecha la dice el Excel. Un Excel por día; «Quitar» borra el guardado. |
 | `pedidoDia.ts` | `hojaDelDia`: junta las pestañas marcadas del Excel en el pedido del día. |
 
-Tests: `CargaDrive.render.test.tsx`, `charolas.test.ts`, `gruposDestino.test.ts`, `Pedido.fecha.test.tsx`, `pedidoDia.test.ts`.
+Tests: `charolas.test.ts`, `gruposDestino.test.ts`, `Pedido.fecha.test.tsx`, `pedidoDia.test.ts`.
 
 ### `modulos/operaciones/produccion/`
 
@@ -493,7 +492,7 @@ Tests: `useAutoUppercase.test.jsx`, `useConexion.test.jsx`, `useInsumoForm.codig
 | `frappeEgresos.ts` | Egresos, CxP, `marcarPagado(…, cobro?)`, `cobrosParaEgreso`. |
 | `frappeHoja.ts` | `hoja_api` (mismo nombre en camelCase): hoja, guardar, guardarTodo, confirmarEnvio, reabrirEnvio, guardarMerma, confirmar, corregir, cerrarLlegada, reabrirLlegada, cobrosDeFactura, deshacerCobro, panesParaAgregar, agregarPan, miHoja, guardarRegreso, vistaBolillo, guardarBolillo, destinos, deudores, estadoCuenta, liquidar, rentabilidadCamionetas, guardarMermasCamioneta, cerrarMermaCamioneta, reabrirMermaCamioneta, registrarEntrega, reporteGrupo, guardarCuentaPuertaReal. `puedeRealizado` (pestaña de producción realizada). |
 | `frappeInventory.ts` | Catálogo: almacenes, grupos, UOM, CRUD de Item, stock, `siguienteCodigoInterno`. `GRUPOS_PARA_VENTA` (ABARROTES, VELAS) = reventa: precio de venta y compra, en el catálogo y en B2B. 🔴 `getPresentaciones` por `inventory_api.presentaciones`, NO por `Custom Field` (solo lo lee System Manager: a Guillermo le salían BIDON/PAQUETE en «Unidad de medida»). |
-| `frappePedido.ts` | Importar Excel, fechas, tablero, valorización, sugerencia de envío; `estadoDrive`/`cambiarDrive`/`buscarEnDrive` (`pedido_drive`). |
+| `frappePedido.ts` | Importar Excel, fechas, tablero, valorización, sugerencia de envío. |
 | `frappePOS.ts` | Perfil POS, productos, `crearVentaOffline` (lo llama el outbox), corte, historial, cancelar. |
 | `frappeProduccion.ts` | BOM, costeo, entrada de pan, `entradoHoy`. |
 | `frappePurchase.ts` | Compras: confirmar/cancelar, consolidar, revertir pagado (con contraseña), reporte fiscal (`reportes_api.reporte_compras_mensual`, lo suma la base), `getKilosComprados`, escáner (`esCodigoDeBarras`, `buscarPorCodigo`, `ligarCodigo`). |

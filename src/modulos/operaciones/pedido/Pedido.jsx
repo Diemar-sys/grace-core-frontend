@@ -1,16 +1,13 @@
 // src/pages/Pedido.jsx
-// Importa el pedido diario desde la hoja de Drive del jefe.
-// El pedido se sigue capturando en Drive (a la 1 AM, sin conexión y sin depender
-// de la torre); aquí solo entra al sistema, ya cerrado, en la mañana.
-// 06-nov: «Traer de Drive» la baja el servidor (pedido_drive.buscar) y se previsualiza
-// igual que un .xlsx subido; subir a mano queda solo para cuando Drive no responde.
+// Importa el pedido diario desde el Excel de producción (.xlsx subido a mano).
+// 17-dic: el pedido se captura en vivo (/pedido-vivo); esto queda de RESPALDO para cuando
+// en vivo falle o matriz no tenga internet. Drive ya no se usa.
 // «Importar y mandar» guarda y manda por Telegram; si todo salió limpio regresa al panel.
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../../../app/Layout';
 import ModalError from '../../../compartido/components/modals/ModalError';
 import ConfirmModal from '../../../compartido/components/modals/ConfirmModal';
-import CargaDrive from './CargaDrive';
 import { pedidoService, leerBase64, urlPdfPedido } from '../../../compartido/services/frappePedido';
 import { hojaDelDia } from './pedidoDia';
 import { agruparDestinos, enOrden } from './gruposDestino';
@@ -47,8 +44,6 @@ export default function Pedido() {
   // 16-oct: un Excel por día; quitar el guardado borra lo capturado y se confirma
   const [confirmaQuitar, setConfirmaQuitar] = useState(false);
   const [errorQuitar, setErrorQuitar] = useState('');
-  // subir el .xlsx a mano: solo si Drive no responde
-  const [aMano, setAMano] = useState(false);
 
   useEffect(() => {
     pedidoService.destinatarios()
@@ -79,7 +74,7 @@ export default function Pedido() {
     setNonce((n) => n + 1);
   };
 
-  // De Drive o del disco, el archivo llega igual: base64 + nombre, y se previsualiza.
+  // El archivo llega como base64 + nombre, y se previsualiza.
   // `archivo` solo guarda { name }: es lo único que se usa de él.
   const previsualizar = async (obtener) => {
     setHojas(null);
@@ -111,11 +106,6 @@ export default function Pedido() {
     const f = e.target.files?.[0];
     if (f) previsualizar(async () => ({ b64: await leerBase64(f), nombre: f.name }));
   };
-
-  const traerDeDrive = () => previsualizar(async () => {
-    const r = await pedidoService.buscarEnDrive(fecha);
-    return { b64: r.archivo, nombre: r.nombre };
-  });
 
   const alternar = (pestana) =>
     setElegidas((prev) =>
@@ -161,7 +151,7 @@ export default function Pedido() {
     .reduce((a, h) => a + h.total_piezas, 0);
 
   return (
-    <Layout title="Pedido del día" subtitle="Importar la hoja de producción de Drive">
+    <Layout title="Pedido del día" subtitle="Respaldo: importar el Excel de producción">
       <div className="ped-card">
         <div className="ped-card-head">
           <h3>La hoja del día</h3>
@@ -184,7 +174,7 @@ export default function Pedido() {
                   ✕
                 </button>
               </span>
-            ) : aMano ? (
+            ) : (
               <>
                 <input
                   key={nonce}
@@ -194,18 +184,9 @@ export default function Pedido() {
                   onChange={elegirArchivo}
                 />
                 <label className="ped-archivo-elegir" htmlFor="ped-file">
-                  Elegir el .xlsx descargado de Drive
+                  Elegir el .xlsx
                 </label>
               </>
-            ) : (
-              <span className="ped-archivo-puesto">
-                <button className="ped-btn primario" disabled={cargando} onClick={traerDeDrive}>
-                  Traer de Drive
-                </button>
-                <button className="ped-btn secundario" disabled={cargando} onClick={() => setAMano(true)}>
-                  ¿Drive no responde? Subir archivo
-                </button>
-              </span>
             )}
           </div>
           <div className="ped-field">
@@ -273,13 +254,7 @@ export default function Pedido() {
           Los dos botones mandan el pedido <strong>ya guardado</strong> de esa fecha,
           no lo que estés viendo abajo.
         </p>
-        <p className="ped-nota">
-          «Traer de Drive» busca la hoja con la <strong>FECHA</strong> de arriba. Solo si Drive no
-          responde: en Drive <strong>Archivo → Descargar → Microsoft Excel (.xlsx)</strong> y súbelo.
-        </p>
       </div>
-
-      <CargaDrive />
 
       {cargando && <div className="ped-card ped-cargando">Leyendo la hoja…</div>}
 
