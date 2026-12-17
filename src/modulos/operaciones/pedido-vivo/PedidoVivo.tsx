@@ -11,6 +11,7 @@ import { fechaCorta } from '../../../compartido/utils/hora';
 import { pesos } from '../../../compartido/utils/formato';
 import { pedidoVivoService, urlHojas, type AvisoTanda, type CeldaGuardada, type PanPedido, type Parte, type Presencia, type Rejilla } from './frappePedidoVivo';
 import BolilloVivo from './BolilloVivo';
+import AgregarPanVivo from './AgregarPanVivo';
 import { casillasDeTandas, llaveTanda, piezasDeCharolas } from './tandasBolillo';
 import useAvisoSinGuardar from '../hoja/useAvisoSinGuardar';
 import useBorradorLocal from '../../../compartido/hooks/useBorradorLocal';
@@ -140,8 +141,8 @@ export default function PedidoVivo() {
         if (d?.fecha !== dia) return;                                  // otro día abierto en otra pantalla
         if (evento === 'pedido_celda') setRejilla(g => g && aplicarCelda(g, datos as CeldaGuardada));
         if (evento === 'pedido_tanda') setRejilla(g => g && aplicarAvisoTanda(g, datos as AvisoTanda));
-        // mandado, cerrado o reabierto: relee (quién, a qué hora, si se cierra o no lo decide el servidor)
-        if (evento === 'pedido_mandado' || evento === 'pedido_cerrado' || evento === 'pedido_reabierto' || evento === 'pedido_parte') {
+        // mandado, cerrado, reabierto o pan agregado: relee (quién, a qué hora, si se cierra o no lo decide el servidor)
+        if (evento === 'pedido_mandado' || evento === 'pedido_cerrado' || evento === 'pedido_reabierto' || evento === 'pedido_parte' || evento === 'pedido_pan') {
           pedidoVivoService.abrir(dia).then(setRejilla, e => setError((e as Error).message));
         }
         if (evento === 'pedido_presencia') {
@@ -417,6 +418,10 @@ export default function PedidoVivo() {
             )}
             {rejilla?.puede_enviar && rejilla.enviado && (
               <a className="pv-imprimir" href={urlHojas(rejilla.fecha)} target="_blank" rel="noreferrer">Imprimir hojas</a>
+            )}
+            {rejilla?.puede_enviar && (   /* también cerrado: entra en 0; día pasado lo rechaza el servidor */
+              <AgregarPanVivo fecha={rejilla.fecha} onError={setError}
+                onAgregado={() => pedidoVivoService.abrir(rejilla.fecha).then(setRejilla, e => setError((e as Error).message))} />
             )}
             {rejilla?.puede_reabrir && rejilla.enviado && (
               <button type="button" className="pv-reabrir" onClick={() => reabrir.open(true)}>Reabrir</button>

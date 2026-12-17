@@ -9,7 +9,7 @@ vi.mock('react-router-dom', () => ({ Link: ({ to, children }: { to: string; chil
 vi.mock('./realtime', () => ({ escucharRealtime: () => () => {} }));
 vi.mock('./frappePedidoVivo', () => ({
   urlHojas: (f: string) => `/hojas?fecha=${f}`,
-  pedidoVivoService: { abrir: vi.fn(), guardarCelda: vi.fn(), guardarTanda: vi.fn(), guardarYEnviar: vi.fn(), estoy: vi.fn(), reabrir: vi.fn(), enviarParte: vi.fn() },
+  pedidoVivoService: { abrir: vi.fn(), guardarCelda: vi.fn(), guardarTanda: vi.fn(), guardarYEnviar: vi.fn(), estoy: vi.fn(), reabrir: vi.fn(), enviarParte: vi.fn(), panesParaAgregar: vi.fn(), agregarPan: vi.fn() },
 }));
 const s = vi.mocked(pedidoVivoService);
 // IndexedDB en memoria (11-dic, cola de salida): sobrevive al desmontar = «cerrar y volver a abrir la pantalla»
@@ -32,6 +32,7 @@ beforeEach(() => {
   almacen.clear();
   s.estoy.mockResolvedValue(undefined);
   s.abrir.mockResolvedValue(rejilla());
+  s.panesParaAgregar.mockResolvedValue([]);
 });
 
 const teclear = async (valor: string) => {
@@ -555,4 +556,35 @@ describe('PedidoVivo — cola de salida en la tablet (IndexedDB)', () => {
     await waitFor(() => expect(screen.queryByText(/SIN GUARDAR/)).toBeNull());
     expect(maximo).toBe(1);
   }, 12000);
+});
+
+describe('PedidoVivo — «+ Agregar pan» (17-dic)', () => {
+  it('manda SOLO la clave de la sugerencia y relee la rejilla sin tirar lo tecleado', async () => {
+    s.panesParaAgregar.mockResolvedValue([{ item_code: '5858', item_name: 'CAJA GALLETAS NAVIDEÑAS CHICA', item_group: 'GALLETAS' }]);
+    s.agregarPan.mockResolvedValue(undefined);
+    render(<PedidoVivo />);
+    await teclear('7');
+    fireEvent.change(screen.getByLabelText('Pan a agregar'), { target: { value: '5858 · CAJA GALLETAS NAVIDEÑAS CHICA' } });
+    fireEvent.click(screen.getByText('+ Agregar pan'));
+    await waitFor(() => expect(s.agregarPan).toHaveBeenCalledWith('2026-12-01', '5858'));
+    await waitFor(() => expect(s.abrir).toHaveBeenCalledTimes(2));
+    expect(screen.getByLabelText('MANTECADA DELI')).toHaveValue('7');
+  });
+  it('el error del servidor se ve', async () => {
+    s.agregarPan.mockRejectedValue(new Error('CAJA ya está en el pedido.'));
+    render(<PedidoVivo />);
+    fireEvent.change(await screen.findByLabelText('Pan a agregar'), { target: { value: '5858' } });
+    fireEvent.click(screen.getByText('+ Agregar pan'));
+    expect(await screen.findByText('CAJA ya está en el pedido.')).toBeInTheDocument();
+  });
+  it('cliente (no manda): no aparece; pedido cerrado: SÍ (la caja de hoy se captura en la Hoja)', async () => {
+    s.abrir.mockResolvedValue(rejilla({ puede_enviar: false }));
+    const { unmount } = render(<PedidoVivo />);
+    await screen.findByLabelText('MANTECADA DELI');
+    expect(screen.queryByLabelText('Pan a agregar')).toBeNull();
+    unmount();
+    s.abrir.mockResolvedValue(rejilla({ cerrado: true }));
+    render(<PedidoVivo />);
+    expect(await screen.findByLabelText('Pan a agregar')).toBeInTheDocument();
+  });
 });

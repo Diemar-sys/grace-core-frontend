@@ -123,10 +123,25 @@ class FrappePedidoVivoService extends FrappeBase {
     return r.message;
   }
 
+  /** 17-dic: pan del catálogo que todavía no está en la rejilla de ese día (solo los que editan todo). */
+  async panesParaAgregar(fecha: string): Promise<PanParaAgregar[]> {
+    const r = await this._fetch(`${RUTA}.panes_para_agregar`, { method: 'POST', body: JSON.stringify({ fecha }) });
+    if (!r) throw new Error('Sin conexión con el servidor.');
+    return r.message;
+  }
+
+  /** Mete el pan en 0 a todos los destinos, al final de la sección que se llama como su categoría. */
+  async agregarPan(fecha: string, item_code: string): Promise<void> {
+    const r = await this._fetch(`${RUTA}.agregar_pan`, { method: 'POST', body: JSON.stringify({ fecha, item_code }) });
+    if (!r) throw new Error('Sin conexión con el servidor.');
+  }
+
   /** «Estoy aquí» (cada 10 s y al cambiar de celda). Si falla no pasa nada: el siguiente latido lo repone. */
   async estoy(fecha: string, celda: string): Promise<void> {
     await this._fetch(`${RUTA}.estoy`, { method: 'POST', body: JSON.stringify({ fecha, celda }) });
   }
 }
+
+export interface PanParaAgregar { item_code: string; item_name: string; item_group: string }
 
 export const pedidoVivoService = new FrappePedidoVivoService();

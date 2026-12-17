@@ -14,7 +14,7 @@ vi.mock('../../../app/Layout', () => ({ default: ({ children }: { children: Reac
 vi.mock('react-router-dom', () => ({ Link: () => null }));
 vi.mock('./realtime', () => ({ escucharRealtime: () => () => {} }));
 vi.mock('./frappePedidoVivo', () => ({
-  pedidoVivoService: { abrir: vi.fn(), guardarCelda: vi.fn(), guardarYEnviar: vi.fn(), estoy: vi.fn() },
+  pedidoVivoService: { abrir: vi.fn(), guardarCelda: vi.fn(), guardarYEnviar: vi.fn(), estoy: vi.fn(), panesParaAgregar: vi.fn(async () => []) },
 }));
 const s = vi.mocked(pedidoVivoService);
 
