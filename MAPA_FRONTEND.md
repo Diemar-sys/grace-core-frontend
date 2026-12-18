@@ -314,10 +314,10 @@ Tests: `charolas.test.ts`, `gruposDestino.test.ts`, `Pedido.fecha.test.tsx`, `pe
 | `BuscadorCliente.jsx` | Buscador de clientes B2B (precarga todos: son pocos). |
 | `ModalReciboPDF.jsx` | Recibo PDF de la venta B2B. |
 | `NuevaVentaB2B.jsx` | Alta de venta B2B; precio en `modulos/operaciones/venta-b2b/ventaB2B.ts` (excepción DELI nata a precio de compra). Escáner: Enter con código de barras busca exacto; pan no entra a B2B. |
-| `VentaB2B.jsx` | Venta mayoreo de abarrote/MP + CxC con «Cobrar». 🔴 El pan ya no se vende aquí (va por la Hoja). |
+| `VentaB2B.jsx` | Venta mayoreo de abarrote/MP + CxC con «Cobrar». Detalle: renglón con impuesto (`precio`/`importe`, no `rate`), pie Subtotal · Impuestos · Descuento · Total (del servidor). 🔴 El pan ya no se vende aquí (va por la Hoja). |
 | `ventaB2B.ts` | Venta B2B: precio por tipo (materia prima al costo sin impuesto; reventa = `frappeInventory.GRUPOS_PARA_VENTA` ABARROTES y VELAS, misma lista que `sales_invoice.GRUPOS_DE_TIENDA`), qué items se ven (el pan ya no: va por la Hoja), precio con impuesto. `descuentoCliente`: P.REAL 20% del total con impuesto desde el 01-nov, solo se ENSEÑA (lo aplica `sales_invoice.py`; misma tabla en los dos). |
 
-Tests: `NuevaVentaB2B.escaner.render.test.tsx`, `NuevaVentaB2B.precio.test.ts`.
+Tests: `NuevaVentaB2B.escaner.render.test.tsx`, `NuevaVentaB2B.precio.test.ts`, `VentaB2B.detalle.render.test.tsx` (detalle: renglón con impuesto, pie Impuestos/Descuento del servidor).
 
 ### `modulos/procesos/nomina/`
 

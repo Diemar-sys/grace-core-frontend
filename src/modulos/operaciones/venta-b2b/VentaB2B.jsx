@@ -467,8 +467,9 @@ function VentaB2B() {
                                             <td className="cell-right" style={{ color: '#9a8a78' }}>
                                               {hasPres ? base : '—'}
                                             </td>
-                                            <td className="cell-right">${fmt(it.rate)}</td>
-                                            <td className="cell-right cell-bold">${fmt(it.amount)}</td>
+                                            {/* 18-dic: con impuesto, como el alta ($35 la vela, no la base $30.17) — `rate`/`amount` son la base */}
+                                            <td className="cell-right">${fmt(it.precio)}</td>
+                                            <td className="cell-right cell-bold">${fmt(it.importe)}</td>
                                           </tr>
                                           );
                                         })}
@@ -481,6 +482,19 @@ function VentaB2B() {
                                       <span className="vdt-lbl">Subtotal</span>
                                       <span className="vdt-val">${fmt(v.total)}</span>
                                     </span>
+                                    {/* 18-dic: sin estas dos, «Subtotal 405.17 → Total 376.00» no cuadraba a la vista */}
+                                    {v.total_taxes_and_charges > 0 && (
+                                      <span className="vdt-grp">
+                                        <span className="vdt-lbl">Impuestos</span>
+                                        <span className="vdt-val">+${fmt(v.total_taxes_and_charges)}</span>
+                                      </span>
+                                    )}
+                                    {v.discount_amount > 0 && (
+                                      <span className="vdt-grp">
+                                        <span className="vdt-lbl">Descuento</span>
+                                        <span className="vdt-val">-${fmt(v.discount_amount)}</span>
+                                      </span>
+                                    )}
                                     <span className="vdt-grp vdt-total">
                                       <span className="vdt-lbl">Total</span>
                                       <span className="vdt-val">${fmt(v.grand_total)}</span>

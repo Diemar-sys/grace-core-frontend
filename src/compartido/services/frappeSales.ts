@@ -439,6 +439,7 @@ class FrappeSalesService extends FrappeBase {
         'name', 'customer', 'customer_name', 'docstatus',
         'posting_date', 'total', 'grand_total', 'status', 'outstanding_amount',
         'custom_no_de_venta',
+        'total_taxes_and_charges', 'discount_amount',   // 18-dic: el detalle enseña impuestos y descuento (los del servidor)
       ]),
       filters: JSON.stringify(filters),
       order_by: 'custom_no_de_venta desc',
