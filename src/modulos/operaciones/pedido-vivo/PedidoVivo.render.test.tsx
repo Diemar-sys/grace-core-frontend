@@ -167,7 +167,7 @@ describe('PedidoVivo — Reabrir (01-dic)', () => {
     fireEvent.click(botones[botones.length - 1]);              // el del modal
     await screen.findByText('Reabierto · falta Guardar y enviar');
     expect(s.reabrir).toHaveBeenCalledWith('2026-12-01');
-    expect(salir()).toBe(true);
+    await waitFor(() => expect(salir()).toBe(true));          // el listener entra en el useEffect, después del pintado
   });
 
   it('reabierto: el menú pregunta con NUESTRO texto; Cancelar no navega, Aceptar sí', async () => {
@@ -191,7 +191,7 @@ describe('PedidoVivo — Reabrir (01-dic)', () => {
     s.guardarYEnviar.mockResolvedValue({ enviado_por: 'LUIS' });
     render(<PedidoVivo />);
     await screen.findByText('Reabierto · falta Guardar y enviar');
-    expect(salir()).toBe(true);
+    await waitFor(() => expect(salir()).toBe(true));          // mismo motivo que abajo (preflight 18-dic)
     await mandar();
     await screen.findByText('Cerrado · mandado 9:10 · LUIS');
     // waitFor: el listener se quita en el cleanup del useEffect (después del pintado); con la suite cargada

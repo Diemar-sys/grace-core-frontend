@@ -138,7 +138,8 @@ describe('Pedido — Importar y mandar', () => {
   it('limpio: guarda, manda a TODOS y regresa al panel', async () => {
     pantalla();
     await subirEImportar();
-    await screen.findByText('PANEL', {}, { timeout: 3000 });
+    // 8 s: la pantalla espera 1.5 s REALES antes de navegar; con la suite cargada 3 s no alcanzaban (preflight 18-dic)
+    await screen.findByText('PANEL', {}, { timeout: 8000 });
     expect(s.importar).toHaveBeenCalledWith('YmFzZTY0', 'PRODUCCIÓN 01 OCTUBRE.xlsx', '2026-11-06', ['P']);
     expect(s.enviar).toHaveBeenCalledWith('2026-11-06', 'Panaderos');
     expect(s.enviar).toHaveBeenCalledWith('2026-11-06', 'Luis');
