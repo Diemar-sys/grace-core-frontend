@@ -1,5 +1,6 @@
 // 17-dic (Diemar): «+ Agregar pan» del Pedido en vivo. Sin Drive, un pan nuevo del catálogo no entraba a la rejilla
-// (copia el pedido anterior). Solo se pinta para quien edita todo (`puede_enviar`); el servidor decide sección y orden.
+// (copia el pedido anterior). Se pinta en Pedido en vivo (`puede_enviar`) y en la pestaña Realizado (Héctor, 18-dic);
+// quién puede lo decide el servidor (`_agregan_pan`), igual que sección y orden.
 import { useEffect, useState } from 'react';
 import { pedidoVivoService, type PanParaAgregar } from './frappePedidoVivo';
 

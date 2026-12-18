@@ -4,6 +4,7 @@
 // guarda casilla por casilla al salir de ella (Enter baja a la siguiente).
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { claseDiferencia } from '../../../compartido/utils/entregaPueblo';
+import AgregarPanVivo from './AgregarPanVivo';
 import { pedidoVivoService, type HojaRealizado } from './frappePedidoVivo';
 import { agruparPorSeccion, piezasDeTexto, type EstadoCelda } from './rejilla';
 import { aplicarRealizado, conAvisoExistencia, conSigno, filaRealizado } from './realizado';
@@ -92,6 +93,8 @@ export default function Realizado({ fecha, onFecha }: { fecha: string; onFecha: 
               </div>
             </div>
           )}
+          {/* 18-dic: el pan que salió sin pedirse entra aquí (Héctor también); si no, no tiene renglón y el tope no lo deja mandar */}
+          {hoja && <AgregarPanVivo fecha={hoja.fecha} onAgregado={cargar} onError={setError} />}
         </section>
         {error && <div className="pv-error" onClick={() => setError('')}>{error}</div>}
         {hoja && !hoja.pedido && <div className="pv-error">No hay pedido del {hoja.fecha}.</div>}
