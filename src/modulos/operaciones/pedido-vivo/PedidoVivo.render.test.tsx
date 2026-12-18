@@ -178,7 +178,7 @@ describe('PedidoVivo — Reabrir (01-dic)', () => {
     menu.href = '/panel'; document.body.appendChild(menu);
     const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(false);
     const clic = () => { const e = new MouseEvent('click', { bubbles: true, cancelable: true }); menu.dispatchEvent(e); return e.defaultPrevented; };
-    expect(clic()).toBe(true);                                         // Cancelar: se queda
+    await waitFor(() => expect(clic()).toBe(true));                    // Cancelar: se queda (listener del useEffect, preflight 18-dic)
     expect(confirmar.mock.calls[0][0]).toMatch(/REABIERTO.*9:15/s);
     confirmar.mockReturnValue(true);
     expect(clic()).toBe(false);                                        // Aceptar: se va

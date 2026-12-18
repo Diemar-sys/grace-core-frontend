@@ -9,6 +9,10 @@
 #
 # Correr ANTES de cada push de deploy:  bash preflight.sh
 
+# 🔴 18-dic: el `-e` del shebang NO cuenta si lo llaman con `sh preflight.sh` / `bash preflight.sh` (el pre-push y el CI):
+# un test rojo seguía de largo hasta el ✅. Va aquí adentro.
+set -e
+
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 

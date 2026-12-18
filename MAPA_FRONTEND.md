@@ -26,8 +26,9 @@
 | `vite.config.js` | Vite + Vitest. `TZ=America/Mexico_City` en tests. `manualChunks` en orden fijo (otro orden = chunk circular). Proxy dev `/api` → `bakedata.local:8080`, `/socket.io` (ws, realtime de Frappe) → `:8080`, `/print` → `172.17.0.1:6789` (🔴 el print-server solo escucha en docker0, no en localhost). |
 | `tsconfig.json` | `strict`, `allowJs`, 🔴 `checkJs:false`: tsc no revisa `.jsx` → `lint` es obligatorio. |
 | `eslint.config.js` | ESLint 9 flat. |
-| `preflight.sh` | Gate antes de push a `main`: HEAD limpio → install, typecheck, lint, test, build. 🔴 Nació de un archivo sin `git add` que rompió prod. |
+| `preflight.sh` | Gate antes de push a `main`: HEAD limpio → install, typecheck, lint, test, build. 🔴 `set -e` ADENTRO: el del shebang no cuenta con `sh`/`bash preflight.sh`. 🔴 Nació de un archivo sin `git add` que rompió prod. |
 | `verificar_css_global.sh` | Falla si el CSS de `dist/` trae `body`/`html`/`*` sin acotar (lo llama preflight). |
+| `.github/workflows/preflight.yml` | CI de GitHub Actions: en cada push a `develop`/`main`, VM Ubuntu + pnpm (versión de `packageManager`) + Node 22 corre `preflight.sh`. Sin `.env`: `tenant.ts` trae respaldo. |
 | `.githooks/pre-push` | Corre `preflight.sh` solo al empujar `main`. Activar: `git config core.hooksPath .githooks`. |
 | `Dockerfile` | node 22 build → nginx 1.27 serve. `.env` se hornea en el bundle. |
 | `nginx.conf` | Prod: SPA + proxy a ERPNext y print-server. 🔴 `index.html` con `no-cache` (sin eso el deploy es invisible). Interruptor de mantenimiento: con `/etc/nginx/mantenimiento/ON` todo da 503 (`public/mantenimiento.html`); `/mantenimiento/aviso` sirve el aviso previo. 🔴 `/socket.io/` va en su propio location con `Host bakedata.local:8080`: sin puerto el websocket valida la sesión contra :80 y rechaza (44). |
