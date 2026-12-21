@@ -1,6 +1,6 @@
 # MAPA DEL FRONTEND — `bake-data-frontend`
 
-> Qué es cada archivo y dónde vive lo delicado. Actualizado 2026-12-18.
+> Qué es cada archivo y dónde vive lo delicado. Actualizado 2026-12-21.
 > Se pone al día al CERRAR EL DÍA, antes de generar el `commit_*.sh` (va en el mismo commit que el código).
 > La historia (fechas, mutantes, incidentes) vive en las bitácoras y en `git log`, no aquí.
 
@@ -30,7 +30,8 @@
 | `verificar_css_global.sh` | Falla si el CSS de `dist/` trae `body`/`html`/`*` sin acotar (lo llama preflight). |
 | `.github/workflows/preflight.yml` | CI de GitHub Actions: en cada push a `develop`/`main`, VM Ubuntu + pnpm (versión de `packageManager`) + Node 22 corre `preflight.sh`. Sin `.env`: `tenant.ts` trae respaldo. |
 | `.githooks/pre-push` | Corre `preflight.sh` solo al empujar `main`. Activar: `git config core.hooksPath .githooks`. |
-| `Dockerfile` | node 22 build → nginx 1.27 serve. `.env` se hornea en el bundle. |
+| `Dockerfile` | node 22 build → nginx serve, las dos bases **fijadas por digest**. El `.env` (local) o `.env.production` (CI) se hornea en el bundle. 🔴 nginx 1.27 = el de prod, rama sin parches: subirlo es su propio deploy. |
+| `.github/workflows/imagen.yml` | CI: al empujar etiqueta `prod-*` o `prueba-*` construye sobre `git archive HEAD` + `.env.production` desde la variable `ENV_PRODUCCION` (truena si falta) y sube a GHCR privado `ghcr.io/diemar-sys/grace-frontend:<etiqueta>` (`prueba-<sha>` si no es prod). Digest en el resumen del run. 🔴 Repo PÚBLICO: logs públicos, nunca imprimir el `.env`; jamás runner propio aquí. NO deploya. |
 | `nginx.conf` | Prod: SPA + proxy a ERPNext y print-server. 🔴 `index.html` con `no-cache` (sin eso el deploy es invisible). Interruptor de mantenimiento: con `/etc/nginx/mantenimiento/ON` todo da 503 (`public/mantenimiento.html`); `/mantenimiento/aviso` sirve el aviso previo. 🔴 `/socket.io/` va en su propio location con `Host bakedata.local:8080`: sin puerto el websocket valida la sesión contra :80 y rechaza (44). |
 | `index.html` | Shell del SPA, entra por `src/main.jsx`. |
 | `.env.example`, `.dockerignore`, `.gitignore` | Plantilla de variables `VITE_*`; exclusiones. |

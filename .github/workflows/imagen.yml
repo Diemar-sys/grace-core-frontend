@@ -1,0 +1,38 @@
+name: imagen
+
+on:
+  push:
+    tags: ['prod-*', 'prueba-*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  imagen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Login a GitHub Container Registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Build (sólo lo que git tiene + el .env de la variable)
+        env:
+          ENV_PRODUCCION: ${{ vars.ENV_PRODUCCION }}
+        run: |
+          [ -n "$ENV_PRODUCCION" ] || { echo "::error::Falta la variable ENV_PRODUCCION"; exit 1;}
+          TAG="$GITHUB_REF_NAME"
+          case "$TAG" in prod-*) ;; *) TAG="prueba-${GITHUB_SHA::7}" ;; esac
+          echo "IMG=ghcr.io/diemar-sys/grace-frontend:$TAG" >> "$GITHUB_ENV"
+          mkdir ctx && git archive HEAD | tar -x -C ctx
+          printf '%s\n' "$ENV_PRODUCCION" > ctx/.env.production
+          docker build -t "ghcr.io/diemar-sys/grace-frontend:$TAG" ctx
+        
+      - name: Push
+        run: |
+          docker push "$IMG"
+          docker image inspect "$IMG" --format '{{index .RepoDigests 0}}' >> "$GITHUB_STEP_SUMMARY"
