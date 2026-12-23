@@ -23,6 +23,9 @@ export interface Rejilla {
   totales: Record<string, number>;
   bolillo?: BolilloVivo;                                                // 10-dic: bolillo por tandas
   partes?: { bolillo: EstadoParte | null; pasteles: EstadoParte | null }; // 16-dic: salen aparte y antes
+  // 22-dic: lo que cada camioneta REGRESÓ en su última salida (gris en su columna) y el día de esa salida
+  regreso?: Record<string, Record<string, number>>;
+  regreso_dia?: Record<string, string>;
 }
 /** 16-dic: bolillo (19:00 del día anterior) y pasteles del jueves (miércoles 20:00) salen APARTE del general, con su
  *  propio estado. `abierta` = se puede capturar AHORA (lo decide el servidor: hora y, en pasteles, que sea miércoles).
@@ -54,6 +57,12 @@ export interface Presencia { fecha: string; usuario: string; nombre: string; cel
 export interface PanRealizado {
   item_code: string; producto: string; seccion: string | null; por_charola: number;
   deben: number; realizadas: number | null; enviado: number; capturado_por: string | null; capturado_a: string | null;
+  /** 22-dic: Σ lo que las camionetas regresaron en su última salida; `enviado` ya viene neto de eso (por camioneta) */
+  regreso_ayer?: number;
+  /** 22-dic: eso por camioneta ({ ISMA: 5, MARTIN: 2 }) */
+  ayer_por?: Record<string, number>;
+  /** de eso, lo que hoy no se le volvió a mandar a su camioneta: sigue en la panadería */
+  sin_mandar?: number;
 }
 export interface HojaRealizado { fecha: string; pedido: string | null; tope: boolean; panes: PanRealizado[]; sitio?: string }
 export interface RealizadoGuardado {

@@ -1,12 +1,13 @@
 // «Guardar y enviar»: lo tecleado se guarda ANTES de mandar, y con una celda en rojo no se manda (el panadero
 // recibiría un pedido sin ese pan). Quién manda y el cierre los decide el servidor (pedido_vivo_dev.py).
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import PedidoVivo from './PedidoVivo';
 import { pedidoVivoService, type Rejilla } from './frappePedidoVivo';
 
 vi.mock('../../../app/Layout', () => ({ default: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 vi.mock('react-router-dom', () => ({ Link: ({ to, children }: { to: string; children: React.ReactNode }) => <a href={to}>{children}</a> }));
-vi.mock('./realtime', () => ({ escucharRealtime: () => () => {} }));
+const socket = vi.hoisted(() => ({ oyentes: null as any }));
+vi.mock('./realtime', () => ({ escucharRealtime: (_s: string, o: any) => { socket.oyentes = o; return () => { socket.oyentes = null; }; } }));
 vi.mock('./frappePedidoVivo', () => ({
   urlHojas: (f: string) => `/hojas?fecha=${f}`,
   pedidoVivoService: { abrir: vi.fn(), guardarCelda: vi.fn(), guardarTanda: vi.fn(), guardarYEnviar: vi.fn(), estoy: vi.fn(), reabrir: vi.fn(), enviarParte: vi.fn(), panesParaAgregar: vi.fn(), agregarPan: vi.fn() },
@@ -586,5 +587,26 @@ describe('PedidoVivo — «+ Agregar pan» (17-dic)', () => {
     s.abrir.mockResolvedValue(rejilla({ cerrado: true }));
     render(<PedidoVivo />);
     expect(await screen.findByLabelText('Pan a agregar')).toBeInTheDocument();
+  });
+});
+
+// 22-dic: Luis ve en gris, en la columna de la camioneta, lo que REGRESÓ en su última salida
+describe('PedidoVivo — lo que regresó la camioneta (22-dic)', () => {
+  const conIsma = (regreso: Rejilla['regreso']) => rejilla({ editables: ['DELI', 'ISMA'], destinos: ['DELI', 'ISMA'],
+    piezas: { DELI: {}, ISMA: {} }, precios: { DELI: { '1001': 10 }, ISMA: { '1001': 10 } }, regreso, regreso_dia: { ISMA: '2026-11-30' } });
+  it('🔴 el 5 va EN la casilla de ISMA, en gris (placeholder), sin prellenar; el socket de una salida ANTERIOR relee', async () => {
+    s.abrir.mockResolvedValue(conIsma({ ISMA: { '1001': 5 } }));
+    render(<PedidoVivo />);
+    const isma = await screen.findByLabelText('MANTECADA ISMA');
+    expect(isma).toHaveAttribute('placeholder', '5');
+    expect(isma).toHaveValue('');
+    expect(screen.getByLabelText('MANTECADA DELI')).not.toHaveAttribute('placeholder');
+    await waitFor(() => expect(socket.oyentes).not.toBeNull());
+    s.abrir.mockResolvedValue(conIsma({ ISMA: { '1001': 7 } }));
+    act(() => socket.oyentes.alEvento('pedido_regreso', { salida: '2026-12-01' }));   // el mismo día: no le toca
+    act(() => socket.oyentes.alEvento('pedido_regreso', { salida: '2026-12-05' }));   // después: tampoco
+    expect(s.abrir).toHaveBeenCalledTimes(1);
+    act(() => socket.oyentes.alEvento('pedido_regreso', { salida: '2026-11-30' }));   // la salida de ayer: relee
+    await waitFor(() => expect(screen.getByLabelText('MANTECADA ISMA')).toHaveAttribute('placeholder', '7'));
   });
 });

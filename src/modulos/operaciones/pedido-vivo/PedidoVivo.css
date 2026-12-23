@@ -145,6 +145,8 @@ thead .pv-clave { color: var(--tv-cream); }
 /* otro está parado en esta celda: borde de su color + etiqueta con su nombre arriba (como el Drive) */
 .pv-celda, .pv-ajena { position: relative; }
 .pv-otro { box-shadow: inset 0 0 0 2px var(--quien); }
+/* 22-dic: lo que regresó la camioneta ocupa la casilla vacía, en gris; lo tecleado lo sustituye */
+.pv-regreso, .pv-celda input::placeholder { color: var(--tv-ink-soft); opacity: .55; font-weight: 400; }
 .pv-etiqueta {
   position: absolute; bottom: calc(100% - 2px); left: 0; z-index: 1; pointer-events: none;
   background: var(--quien); color: #fff; font-size: .65rem; font-weight: 600; line-height: 1;
@@ -233,3 +235,5 @@ thead .pv-clave { color: var(--tv-cream); }
 .rz-tabla .pv-celda input { font-size: 1.1rem; font-weight: 700; height: 100%; }
 .rz-tabla .pv-producto { min-width: 13rem; }
 .rz-tabla .dif { font-size: 1rem; }
+/* 22-dic: lo que regresó la camioneta (De ayer / «N de ayer» en Quedan) */
+.rz-ayer { color: var(--tv-ink-soft); }

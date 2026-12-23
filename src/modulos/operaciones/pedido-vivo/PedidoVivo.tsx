@@ -8,6 +8,7 @@ import Layout from '../../../app/Layout';
 import ConfirmModal from '../../../compartido/components/modals/ConfirmModal';
 import useConfirmModal from '../../../compartido/hooks/useConfirmModal';
 import { fechaCorta } from '../../../compartido/utils/hora';
+import { diaCorto } from '../../../compartido/utils/hojaDia';
 import { pesos } from '../../../compartido/utils/formato';
 import { pedidoVivoService, urlHojas, type AvisoTanda, type CeldaGuardada, type PanPedido, type Parte, type Presencia, type Rejilla } from './frappePedidoVivo';
 import BolilloVivo from './BolilloVivo';
@@ -29,6 +30,9 @@ const LATIDO_MS = 10_000;
 // 11-dic: una celda que no llegó por RED (o 5xx) queda «pendiente» (ámbar) y se reintenta sola c/5 s y al volver el
 // socket; un 4xx (cerrado, cobrado) sigue en rojo. ponytail: en memoria: cerrar la pantalla la pierde (por eso avisa).
 const REINTENTO_MS = 5_000;
+// 22-dic: misma identidad cuando el servidor no manda gris (no rompe el memo de Fila)
+const SIN_REGRESO: NonNullable<Rejilla['regreso']> = {};
+const SIN_DIA: NonNullable<Rejilla['regreso_dia']> = {};
 const AVISO_PENDIENTES = 'Hay celdas SIN GUARDAR por falta de conexión (en ámbar). Si sales ahora, NO llegan al pedido.\n\n¿Salir de todos modos?';
 const callar = () => { /* la presencia es de cortesía: si un latido falla, el siguiente lo repone */ };
 const NOMBRE_PARTE: Record<Parte, string> = { bolillo: 'bolillo', pasteles: 'pasteles' };
@@ -44,12 +48,13 @@ interface FilaProps {
   piezas: Rejilla['piezas']; texto: Record<string, string>; estado: Record<string, EstadoCelda>;
   porCelda: Map<string, Presencia[]>; acciones: MutableRefObject<Acciones>;
   deTandas: Set<string>;                                               // 10-dic: bolillo = suma de tandas, no se teclea
+  regreso: NonNullable<Rejilla['regreso']>; regresoDia: NonNullable<Rejilla['regreso_dia']>;   // 22-dic: gris de la camioneta
 }
 
 /** Una fila de la rejilla. 30-nov (Diemar: «lo siento muy lento»): 227 panes × 13 destinos; sin esto una tecla
  *  repintaba las 227 filas. Las maps llegan enteras pero solo se comparan SUS 13 celdas → una tecla repinta 1 fila.
  *  Las acciones van por ref (siempre las últimas, misma identidad) para no romper la comparación. */
-const Fila = memo(function Fila({ pan, fila, destinos, editables, cerrado, precio, piezas, texto, estado, porCelda, acciones, deTandas }: FilaProps) {
+const Fila = memo(function Fila({ pan, fila, destinos, editables, cerrado, precio, piezas, texto, estado, porCelda, acciones, deTandas, regreso, regresoDia }: FilaProps) {
   return (
     <tr>
       <td className="pv-fija pv-clave">{pan.item_code}</td>
@@ -64,17 +69,23 @@ const Fila = memo(function Fila({ pan, fila, destinos, editables, cerrado, preci
         const etiqueta = otros && (
           <span className="pv-etiqueta">{nombreCorto(otros[0].nombre)}{otros.length > 1 ? ` +${otros.length - 1}` : ''}</span>
         );
+        // 22-dic (Diemar: «sustituir el valor en gris, no arriba»): lo que la camioneta REGRESÓ en su última salida ocupa
+        // la casilla VACÍA en gris (placeholder); al teclear, lo tecleado la sustituye. Aviso: no se guarda ni se suma.
+        // Héctor decide al mandar (ENVIADO) si sale todo o no.
+        const b = regreso[d]?.[pan.item_code];
+        const avisoRegreso = b ? `Regresó ${regresoDia[d] ? `el ${diaCorto(regresoDia[d])}` : 'en su última salida'}: ${b}` : undefined;
+        const gris = b && !valor ? <span className="pv-regreso">{b}</span> : valor;
         if (deTandas.has(k)) {
-          return <td key={d} data-celda={k} data-col={d} className={'pv-ajena pv-de-tandas' + marca} title="Se captura en «Bolillo», por tandas">{etiqueta}{valor}</td>;
+          return <td key={d} data-celda={k} data-col={d} className={'pv-ajena pv-de-tandas' + marca} title="Se captura en «Bolillo», por tandas">{etiqueta}{gris}</td>;
         }
         if (!editables.has(d) || cerrado) {
-          return <td key={d} data-celda={k} data-col={d} className={'pv-ajena' + marca} title={titulo}>{etiqueta}{valor}</td>;
+          return <td key={d} data-celda={k} data-col={d} className={'pv-ajena' + marca} title={titulo ?? avisoRegreso}>{etiqueta}{gris}</td>;
         }
         return (
-          <td key={d} data-celda={k} data-col={d} className={'pv-celda ' + (estado[k] ?? '') + marca} title={titulo}>
+          <td key={d} data-celda={k} data-col={d} className={'pv-celda ' + (estado[k] ?? '') + marca} title={titulo ?? avisoRegreso}>
             {etiqueta}
             <input
-              id={idCelda(col, fila)} inputMode="numeric" value={valor}
+              id={idCelda(col, fila)} inputMode="numeric" value={valor} placeholder={b ? String(b) : undefined}
               aria-label={`${pan.producto} ${d}`}
               onChange={e => acciones.current.teclear(k, e.target.value)}
               onFocus={() => acciones.current.entrar(k)}
@@ -93,6 +104,7 @@ const Fila = memo(function Fila({ pan, fila, destinos, editables, cerrado, preci
 }, (a, b) => {
   if (a.pan !== b.pan || a.fila !== b.fila || a.destinos !== b.destinos || a.editables !== b.editables
     || a.cerrado !== b.cerrado || a.precio !== b.precio || a.deTandas !== b.deTandas) return false;
+  // 22-dic: `regreso` no se compara: solo cambia al releer (`abrir`), y releer trae `pan` nuevos → la fila ya se repinta
   // O(13) por fila: más barato que repintarla
   return a.destinos.every(d => {
     const k = llave(d, a.pan.item_code);
@@ -137,6 +149,12 @@ export default function PedidoVivo() {
     setPresentes({});
     return escucharRealtime(sitio, {
       alEvento: (evento, datos) => {
+        // 22-dic: una camioneta liquidó (o Héctor corrigió) lo que regresó de una salida ANTERIOR a este pedido → relee el gris
+        if (evento === 'pedido_regreso') {
+          const salida = (datos as { salida?: string })?.salida;
+          if (salida && salida < dia) pedidoVivoService.abrir(dia).then(setRejilla, e => setError((e as Error).message));
+          return;
+        }
         const d = datos as { fecha?: string };
         if (d?.fecha !== dia) return;                                  // otro día abierto en otra pantalla
         if (evento === 'pedido_celda') setRejilla(g => g && aplicarCelda(g, datos as CeldaGuardada));
@@ -585,7 +603,7 @@ export default function PedidoVivo() {
                       editables={editables} cerrado={rejilla.cerrado || (pastelesCerrados && p.seccion === pasteles?.seccion)}
                       precio={rejilla.precios[dp]?.[p.item_code] ?? 0}
                       piezas={rejilla.piezas} texto={texto} estado={estado} porCelda={porCelda} acciones={acciones}
-                      deTandas={deTandas} />
+                      deTandas={deTandas} regreso={rejilla.regreso ?? SIN_REGRESO} regresoDia={rejilla.regreso_dia ?? SIN_DIA} />
                   ))}
                 </tbody>
               ))}

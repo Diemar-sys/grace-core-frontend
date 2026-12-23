@@ -271,3 +271,26 @@ describe('17-dic: existencia de producción realizada', () => {
     expect(quedanDe(undefined, 0, 5)).toBeNull();
   });
 });
+
+import { diaCorto } from './hojaDia';
+describe('día de la última salida (22-dic, gris del Pedido en vivo)', () => {
+  it('día corto, sin brinco de zona', () => {
+    expect(diaCorto('2026-12-18')).toBe('vie');
+    expect(diaCorto('2026-12-21')).toBe('lun');
+  });
+});
+
+describe('tecleadoEnOtros (22-dic: Ex:N ve la ronda sin guardar)', () => {
+  it('🔴 suma lo tecleado de los OTROS menos lo que tenían guardado, neto de lo que regresó ayer; el actual no cuenta', async () => {
+    const { tecleadoEnOtros } = await import('./hojaDia');
+    const ex = { A: { realizadas: 20, enviado: 5, destinos: { ISMA: [3, 5], DELI: [2, 0] } } } as any;
+    const capturas = {
+      DELI: [{ item_code: 'A', enviado: 6 }],                   // 6 − 2 guardados = +4
+      ISMA: [{ item_code: 'A', enviado: 8 }],                   // neto 3 − neto 0 = +3
+      MARTIN: [{ item_code: 'A', enviado: 1 }, { item_code: 'Z', enviado: 9 }],   // +1; Z sin tope no cuenta
+    };
+    expect(tecleadoEnOtros(capturas, 'MARTIN', ex)).toEqual({ A: 7 });
+    expect(tecleadoEnOtros(capturas, 'DELI', ex)).toEqual({ A: 4 });
+    expect(tecleadoEnOtros(capturas, 'DELI', undefined)).toEqual({});
+  });
+});

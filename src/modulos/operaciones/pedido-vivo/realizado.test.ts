@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aplicarRealizado, conSigno, filaRealizado } from './realizado';
+import { aplicarRealizado, avisoTocaRegreso, conSigno, filaRealizado } from './realizado';
 import type { PanRealizado } from './frappePedidoVivo';
 
 const pan = (o: Partial<PanRealizado> = {}): PanRealizado => ({
@@ -44,5 +44,18 @@ describe('conAvisoExistencia', () => {
     const otra = conAvisoExistencia(lista, { enviado: { '1003': 7 }, realizadas: { '1001': 20 } });
     expect(otra[0]).toMatchObject({ realizadas: 20, enviado: 0 });
     expect(otra[1]).toMatchObject({ realizadas: 10, enviado: 7 });
+  });
+});
+
+describe('sobrante de camioneta (22-dic)', () => {
+  it('🔴 QUEDAN suma lo de ayer que no se volvió a mandar (enviado ya viene neto)', () => {
+    expect(filaRealizado(pan({ realizadas: 20, enviado: 0, sin_mandar: 2 })).quedan).toBe(22);
+    expect(filaRealizado(pan({ realizadas: 20, enviado: 20 })).quedan).toBe(0);
+  });
+  it('🔴 un aviso de ENVIADO sobre un pan con regreso de ayer pide releer; sin regreso, no', () => {
+    const panes = [pan({ item_code: 'A', regreso_ayer: 5 }), pan({ item_code: 'B' })];
+    expect(avisoTocaRegreso(panes, { enviado: { A: 3 } })).toBe(true);
+    expect(avisoTocaRegreso(panes, { enviado: { B: 3 } })).toBe(false);
+    expect(avisoTocaRegreso(panes, {})).toBe(false);
   });
 });

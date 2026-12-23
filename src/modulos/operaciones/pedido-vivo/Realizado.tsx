@@ -2,12 +2,12 @@
 // (dulce, repostería y panquelería: pizza y pan blanco todavía no). La Hoja no deja mandar más de eso entre todos los
 // destinos. Lo que deben sacar, el alcance, quién captura y el tope los decide el SERVIDOR; aquí solo se pinta y se
 // guarda casilla por casilla al salir de ella (Enter baja a la siguiente).
-import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { claseDiferencia } from '../../../compartido/utils/entregaPueblo';
 import AgregarPanVivo from './AgregarPanVivo';
 import { pedidoVivoService, type HojaRealizado } from './frappePedidoVivo';
 import { agruparPorSeccion, piezasDeTexto, type EstadoCelda } from './rejilla';
-import { aplicarRealizado, conAvisoExistencia, conSigno, filaRealizado } from './realizado';
+import { aplicarRealizado, avisoTocaRegreso, conAvisoExistencia, conSigno, filaRealizado } from './realizado';
 import { escucharRealtime } from './realtime';
 import '../../../compartido/styles/global.css';
 import './PedidoVivo.css';
@@ -31,12 +31,16 @@ export default function Realizado({ fecha, onFecha }: { fecha: string; onFecha: 
 
   // en vivo: lo que la Hoja manda (ENVIADO) y lo que otro captura baja «Quedan» sin releer; al reconectar, relee
   const sitio = hoja?.sitio, dia = hoja?.fecha;
+  const panesRef = useRef(hoja?.panes ?? []);   // el socket se suscribe una vez: lee los panes de ahora por ref
+  panesRef.current = hoja?.panes ?? [];
   useEffect(() => {
     if (!sitio || !dia) return;
     return escucharRealtime(sitio, {
       alEvento: (evento, datos) => {
         const d = datos as { fecha?: string; enviado?: Record<string, number>; realizadas?: Record<string, number> };
         if (evento !== 'hoja_existencia' || d?.fecha !== dia) return;
+        // 22-dic: con regreso de ayer, lo «sin mandar» lo cuenta el servidor por camioneta: se relee (un número viejo no)
+        if (avisoTocaRegreso(panesRef.current, d)) { cargar(); return; }
         setHoja(h => (h ? { ...h, panes: conAvisoExistencia(h.panes, d) } : h));
       },
       alConectar: reconexion => { if (reconexion) cargar(); },
@@ -107,12 +111,13 @@ export default function Realizado({ fecha, onFecha }: { fecha: string; onFecha: 
                   <th className="pv-fija pv-clave">Clave</th>
                   <th className="pv-fija pv-producto">Producto</th>
                   <th className="pv-cp">Charolas</th><th className="pv-cp">Piezas</th>
-                  <th>Deben sacar</th><th className="pv-mia">Realizadas</th><th>Diferencia</th><th>Quedan</th>
+                  <th>Deben sacar</th><th title="Lo que las camionetas regresaron en su última salida">De ayer</th>
+                  <th className="pv-mia">Realizadas</th><th>Diferencia</th><th>Quedan</th>
                 </tr>
               </thead>
               {secciones.map(s => (
                 <tbody key={s.nombre}>
-                  <tr className="pv-seccion"><td colSpan={8}>{s.nombre}</td></tr>
+                  <tr className="pv-seccion"><td colSpan={9}>{s.nombre}</td></tr>
                   {s.panes.map(p => {
                     const f = filaRealizado(p);
                     const fila = filaDe.get(p.item_code) ?? 0;
@@ -122,6 +127,10 @@ export default function Realizado({ fecha, onFecha }: { fecha: string; onFecha: 
                         <td className="pv-fija pv-producto">{p.producto}</td>
                         <td className="pv-cp">{f.charolas || ''}</td><td className="pv-cp">{f.piezas || ''}</td>
                         <td className="rz-num">{p.deben || ''}</td>
+                        {/* 22-dic (Diemar): una línea por camioneta, «ISMA: 5» y abajo «MARTIN: 2» */}
+                        <td className="rz-num rz-ayer">
+                          {Object.entries(p.ayer_por ?? {}).map(([camioneta, n]) => <div key={camioneta}>{`${camioneta}: ${n}`}</div>)}
+                        </td>
                         <td className={'pv-celda ' + (estado[p.item_code] ?? '')}
                           title={p.capturado_por ? `${p.capturado_por} · ${p.capturado_a ?? ''}` : 'Sin capturar'}>
                           <input id={idCasilla(fila)} inputMode="numeric" aria-label={`Realizadas ${p.producto}`}
@@ -133,7 +142,9 @@ export default function Realizado({ fecha, onFecha }: { fecha: string; onFecha: 
                         <td className="rz-num">
                           {f.diferencia !== null && <span className={claseDiferencia(f.diferencia)}>{conSigno(f.diferencia)}</span>}
                         </td>
-                        <td className="rz-num">{f.quedan ?? ''}</td>
+                        <td className="rz-num" title={p.sin_mandar ? `${p.sin_mandar} de lo que regresó ayer sin mandar a su camioneta` : undefined}>
+                          {f.quedan ?? ''}{p.sin_mandar ? <span className="rz-ayer"> ({p.sin_mandar} de ayer)</span> : null}
+                        </td>
                       </tr>
                     );
                   })}

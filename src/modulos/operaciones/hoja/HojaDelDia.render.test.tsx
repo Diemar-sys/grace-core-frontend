@@ -611,6 +611,16 @@ describe('HojaDelDia — cableado', () => {
       await waitFor(() => expect(screen.getByRole('button', { name: 'Confirmar y cobrar' })).not.toBeDisabled());
     });
 
+    it('🔴 22-dic: capturando, la Hoja NO pinta en gris lo de ayer junto al ENVIADO (eso va en Pedido en vivo y Realizado)', async () => {
+      s.destinos.mockResolvedValue(destinoIsma);
+      s.hoja.mockResolvedValue(hojaIsma('', { enviado: 0, regreso_ayer: 5 } as any));
+      render(<MemoryRouter><HojaDelDia /></MemoryRouter>);
+      await elegir('ISMA');
+      expect(await screen.findByLabelText('Enviado CHINOS')).toHaveValue(0);
+      expect(screen.queryByText(/\+5/)).toBeNull();
+      expect(screen.queryByLabelText('Bueno CHINOS')).toBeNull();
+    });
+
     it('🔴 regresó: ENVIADO y MERMA del mismo pan van en UN renglón', async () => {
       s.destinos.mockResolvedValue([{ ...destinoIsma[0], estado: 'regreso' as const }]);
       s.hoja.mockResolvedValue(hojaIsma('liquidado', { enviado: 20, merma: 3 }));
@@ -806,6 +816,21 @@ describe('HojaDelDia — cableado', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
+  it('🔴 22-dic: «Ex:N» de una camioneta con regreso de ayer = nuevas + las suyas de ayer − lo tecleado', async () => {
+    s.hoja.mockResolvedValue({ ...hoja(), renglones: [{ ...R, enviado: 0, regreso_ayer: 6 }], existencia: { '1047': { realizadas: 10, enviado: 0 } } });
+    render(<MemoryRouter><HojaDelDia /></MemoryRouter>);
+    await elegir('DELI');
+    const input = await screen.findByLabelText('Enviado CONCHAS');
+    fireEvent.focus(input);
+    expect(screen.getByRole('status')).toHaveTextContent('Ex:16');      // 10 nuevas + 6 de ayer
+    fireEvent.change(input, { target: { value: '3' } });
+    expect(screen.getByRole('status')).toHaveTextContent('Ex:13');
+    fireEvent.change(input, { target: { value: '8' } });
+    expect(screen.getByRole('status')).toHaveTextContent('Ex:8');
+    fireEvent.change(input, { target: { value: '17' } });
+    expect(screen.getByRole('status')).toHaveTextContent('Ex:-1');      // aquí truena el tope del servidor
+  });
+
   it('17-dic: sin realizadas capturadas dice «Ex:—»; sin existencia (pan sin tope) no dice nada', async () => {
     s.hoja.mockResolvedValue({ ...hoja(), existencia: { '1047': { realizadas: null, enviado: 0 } } });
     render(<MemoryRouter><HojaDelDia /></MemoryRouter>);
@@ -866,6 +891,27 @@ describe('HojaDelDia — lo tecleado sin guardar (25-sep)', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'DELI' })).toBeInTheDocument());
     expect(screen.getByLabelText('Enviado CONCHAS')).toHaveValue(30);
     expect(s.guardar).not.toHaveBeenCalled();
+  });
+
+  // 22-dic (captura de Diemar, MARMOLEADO): salieron 16, guardados 12 en otros; 4 tecleados en DELI sin guardar →
+  // ZAKIA ya no debe decir Ex:4 (antes lo decía y la ronda tronaba al guardar: «se mandarían 20»)
+  it('🔴 Ex:N descuenta lo tecleado SIN guardar en los otros destinos de la ronda', async () => {
+    s.hoja.mockImplementation(async (_f: string, destino: string) => ({ ...hoja(), destino,
+      renglones: [{ ...R, enviado: destino === 'ZAKIA' ? 2 : 0 }],
+      existencia: { '1047': { realizadas: 16, enviado: 12, destinos: { ZAKIA: [2, 0] as [number, number], ISMA: [10, 0] as [number, number] } } } }));
+    render(<MemoryRouter><HojaDelDia /></MemoryRouter>);
+    await elegir('DELI');
+    const deli = await screen.findByLabelText('Enviado CONCHAS');
+    fireEvent.focus(deli);
+    expect(screen.getByRole('status')).toHaveTextContent('Ex:4');
+    fireEvent.change(deli, { target: { value: '4' } });
+    expect(screen.getByRole('status')).toHaveTextContent('Ex:0');
+    await elegir('ZAKIA');
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'ZAKIA' })).toBeInTheDocument());
+    fireEvent.focus(screen.getByLabelText('Enviado CONCHAS'));
+    expect(screen.getByRole('status')).toHaveTextContent('Ex:0');        // 16 − 12 − 4 de DELI sin guardar
+    fireEvent.change(screen.getByLabelText('Enviado CONCHAS'), { target: { value: '5' } });   // sus 2 guardados → 5
+    expect(screen.getByRole('status')).toHaveTextContent('Ex:-3');
   });
 
   it('🔴 recargar la página conserva lo tecleado', async () => {

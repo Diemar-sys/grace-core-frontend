@@ -40,3 +40,18 @@ describe('Realizado: + Agregar pan', () => {
     expect(await screen.findByText('El 2026-12-17 ya pasó')).toBeTruthy();
   });
 });
+
+// 22-dic (Diemar): «De ayer» una línea por camioneta, para que Héctor vea cuánto regresa cada una
+describe('Realizado: De ayer por camioneta', () => {
+  it('🔴 pinta «ISMA: 5» y abajo «MARTIN: 2» en el mismo recuadro', async () => {
+    vi.clearAllMocks();
+    s.abrirRealizado.mockReset();                 // los «Once» que dejó el describe de arriba no se cuelan
+    s.panesParaAgregar.mockResolvedValue([] as never);
+    s.abrirRealizado.mockResolvedValue(hoja([{ ...pan, realizadas: 20, regreso_ayer: 7, ayer_por: { ISMA: 5, MARTIN: 2 } }]) as never);
+    render(<Realizado fecha="2026-12-18" onFecha={() => {}} />);
+    const isma = await screen.findByText('ISMA: 5');
+    const celda = isma.closest('td')!;
+    expect(celda).toHaveTextContent('MARTIN: 2');
+    expect(celda.querySelectorAll('div')).toHaveLength(2);
+  });
+});

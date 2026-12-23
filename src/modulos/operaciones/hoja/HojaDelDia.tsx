@@ -18,7 +18,7 @@ import { hojaService, type DestinoDia, type Hoja } from '../../../compartido/ser
 import useBorradorLocal from '../../../compartido/hooks/useBorradorLocal';
 import useAvisoSinGuardar, { haySinGuardar } from './useAvisoSinGuardar';
 import {
-  ajustesALoQueLlego, bloquesDeHoja, conExistencia, quedanDe, cambiosEnviado, cambiosPaso3, cantidad, columnasDeHoja, conDescuento, conLlegadas, conPedidoVivo, conTecleado, estadoEnviado, rondaPorGuardar, sinTecleado, ticketDeHoja, totalCapturado, totalesPorDepartamento,
+  ajustesALoQueLlego, bloquesDeHoja, conExistencia, quedanDe, cambiosEnviado, cambiosPaso3, cantidad, tecleadoEnOtros, columnasDeHoja, conDescuento, conLlegadas, conPedidoVivo, conTecleado, estadoEnviado, rondaPorGuardar, sinTecleado, ticketDeHoja, totalCapturado, totalesPorDepartamento,
   type AvisoExistencia, type BorradorHoja, type CampoHoja, type CeldaPedidoVivo,
 } from '../../../compartido/utils/hojaDia';
 import { escucharRealtime } from '../pedido-vivo/realtime';
@@ -236,6 +236,7 @@ export default function HojaDelDia() {
 
   // «Guardar todo» (25-sep): los destinos se surten a la vez; la ronda se guarda de un golpe
   const ronda = useMemo(() => rondaPorGuardar(borrador[fecha], destinos), [borrador, fecha, destinos]);
+  const enOtros = useMemo(() => tecleadoEnOtros(ronda.capturas, hoja?.destino ?? '', hoja?.existencia), [ronda, hoja]);
   const porGuardar = Object.keys(ronda.capturas).length;
 
   const guardarTodo = async () => {
@@ -551,7 +552,11 @@ export default function HojaDelDia() {
                                       onBlur={() => setFocoPan('')}
                                     />
                                     {focoPan === r.item_code && (() => {
-                                      const q = quedanDe(hoja.existencia?.[r.item_code], r.enviado, enviadoActual);
+                                      // Ex = nuevas + lo que ESTA camioneta regresó ayer − lo tecleado. Lo guardado va neto (así lo suma
+                                      // el servidor en `enviado`); lo tecleado NO se recorta a 0: se comía las de ayer (1 + 1 decía Ex:1)
+                                      const deAyer = r.regreso_ayer ?? 0;
+                                      const q0 = quedanDe(hoja.existencia?.[r.item_code], Math.max(0, r.enviado - deAyer), enviadoActual - deAyer);
+                                      const q = typeof q0 === 'number' ? q0 - (enOtros[r.item_code] ?? 0) : q0;
                                       if (q === null) return null;
                                       return (
                                         <span className={'hoja-quedan' + (q === 'sin' || q < 0 ? ' hoja-quedan--falta' : '')} role="status"

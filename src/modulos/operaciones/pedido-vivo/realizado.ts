@@ -1,14 +1,16 @@
 // PURO (17-dic): una fila de «Producción realizada». DIFERENCIA = salió − debían (+ azul, − rojo); QUEDAN = salió −
 // lo ya ENVIADO en la Hoja (lo que todavía se puede repartir). Sin captura, todo en null: «no ha salido».
+// 22-dic (sobrante de camioneta): `enviado` llega NETO de lo que regresó cada camioneta, y lo que regresó y hoy no se
+// le volvió a mandar (`sin_mandar`) sigue aquí: QUEDAN = realizadas − enviado neto + sin_mandar.
 import { charolasYPiezas } from './rejilla';
 import type { PanRealizado, RealizadoGuardado } from './frappePedidoVivo';
 
 export interface FilaRealizado { charolas: number | null; piezas: number; diferencia: number | null; quedan: number | null }
 
-export function filaRealizado(p: Pick<PanRealizado, 'deben' | 'realizadas' | 'enviado' | 'por_charola'>): FilaRealizado {
+export function filaRealizado(p: Pick<PanRealizado, 'deben' | 'realizadas' | 'enviado' | 'por_charola' | 'sin_mandar'>): FilaRealizado {
   const [charolas, piezas] = charolasYPiezas(p.deben, p.por_charola);
   if (p.realizadas === null) return { charolas, piezas, diferencia: null, quedan: null };
-  return { charolas, piezas, diferencia: p.realizadas - p.deben, quedan: p.realizadas - p.enviado };
+  return { charolas, piezas, diferencia: p.realizadas - p.deben, quedan: p.realizadas - p.enviado + (p.sin_mandar ?? 0) };
 }
 
 /** «+5» / «−3» / «0». */
@@ -23,6 +25,10 @@ export function aplicarRealizado(panes: PanRealizado[], g: RealizadoGuardado): P
 
 /** Aviso en vivo `hoja_existencia` (la Hoja guardó ENVIADO u otra pantalla capturó realizadas). Sin cambios = la MISMA
  *  lista. O(n). */
+/** 22-dic: el aviso toca un pan con regreso de ayer → `sin_mandar` pudo cambiar y el aviso no lo trae: hay que releer. */
+export const avisoTocaRegreso = (panes: PanRealizado[], aviso: { enviado?: Record<string, number> }) =>
+  panes.some(p => (p.regreso_ayer ?? 0) > 0 && p.item_code in (aviso.enviado ?? {}));
+
 export function conAvisoExistencia(panes: PanRealizado[], aviso: { enviado?: Record<string, number>; realizadas?: Record<string, number> }): PanRealizado[] {
   const env = aviso.enviado ?? {}, hechas = aviso.realizadas ?? {};
   let cambio = false;

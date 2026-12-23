@@ -96,6 +96,9 @@ export function cambiosMerma(renglones: RenglonHoja[], captura: Record<string, s
     .map(r => ({ item_code: r.item_code, merma: cantidad(captura[r.item_code]) }));
 }
 
+/** 22-dic: «vie» de «2026-12-18» — el día de la última salida de la camioneta (gris del Pedido en vivo) (al mediodía: sin brinco de zona). */
+export const diaCorto = (iso: string) => ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][new Date(`${iso}T12:00:00`).getDay()];
+
 export function cambiosEnviado(renglones: RenglonHoja[], captura: Record<string, string>) {
   return renglones
     .filter(r => r.item_code in captura && cantidad(captura[r.item_code]) !== r.enviado)
@@ -270,6 +273,28 @@ export function conExistencia(hoja: Hoja, aviso: AvisoExistencia): Hoja {
   for (const [item, n] of Object.entries(aviso.enviado ?? {})) poner(item, { enviado: n });
   for (const [item, n] of Object.entries(aviso.realizadas ?? {})) poner(item, { realizadas: n });
   return nueva ? { ...hoja, existencia: nueva } : hoja;
+}
+
+/**
+ * 22-dic: lo tecleado SIN guardar en las OTRAS camionetas/destinos de la ronda, por pan, menos lo que ya tenían
+ * guardado (neto de lo que regresó ayer). Ex:N lo resta: tecleaste 4 en ISMA y al pasar a MARTIN ya no dice que hay 4.
+ * ponytail: el guardado por destino viene de la última carga de la hoja; el socket solo mueve el total. Si OTRA
+ * persona guarda un destino que tú también tienes tecleado, el número se desfasa hasta recargar (el tope del servidor manda).
+ */
+export function tecleadoEnOtros(capturas: Record<string, { item_code: string; enviado: number }[]>, actual: string,
+                                existencia: Record<string, Existencia> | undefined): Record<string, number> {
+  const extra: Record<string, number> = {};
+  if (!existencia) return extra;
+  for (const [destino, filas] of Object.entries(capturas)) {
+    if (destino === actual) continue;
+    for (const { item_code, enviado } of filas) {
+      const ex = existencia[item_code];
+      if (!ex) continue;
+      const [e, b] = ex.destinos?.[destino] ?? [0, 0];
+      extra[item_code] = (extra[item_code] ?? 0) + Math.max(0, enviado - b) - Math.max(0, e - b);
+    }
+  }
+  return extra;
 }
 
 /** 17-dic: cuántas piezas de ese pan quedan por repartir si ESTE destino se lleva `enviadoActual` (lo tecleado).

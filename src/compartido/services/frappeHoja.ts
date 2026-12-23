@@ -11,6 +11,8 @@ const API = '/api/method/gestion_panaderia.api.hoja_api.';
 export interface RenglonHoja {
   item_code: string; producto: string; departamento: string; categoria: string; impuesto: string;
   pedido: number; enviado: number; merma: number; precio: number; importe: number;
+  /** 22-dic, solo camioneta: lo que regresó en su última salida; no gasta producción (Ex:N lo descuenta) */
+  regreso_ayer?: number;
   /** Piezas por charola del catálogo (bolillo 16, telera 12); 0 = va por pieza. 06-oct */
   por_charola?: number;
   /** 08-oct: su ENVIADO sale de las tandas de «Bolillo»; en la Captura se ve, no se teclea */
@@ -50,7 +52,11 @@ export interface Hoja {
    *  todos los destinos. Vacío antes de la fecha de arranque. Llega en vivo por `hoja_existencia`. */
   existencia?: Record<string, Existencia>;
 }
-export interface Existencia { realizadas: number | null; enviado: number }
+export interface Existencia {
+  realizadas: number | null; enviado: number;
+  /** 22-dic: lo GUARDADO por destino [enviado, regresó ayer]; falta = [0, 0] */
+  destinos?: Record<string, [number, number]>;
+}
 export interface DestinoDia {
   destino: string; grupo: string; camioneta: boolean; total: number; comision: number; se_debe: number;
   descuento?: number;
