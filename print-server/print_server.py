@@ -749,11 +749,30 @@ def imprimir():
         traceback.print_exc()
         return cors(jsonify({'ok': False, 'error': str(e)}), 500)
 
-FORMA_PAGO_LABEL = {
-    'Cash':          'Efectivo',
-    'Bank Draft':    'Tarjeta',
-    'Wire Transfer': 'Transferencia',
-}
+
+def render_corte_image(data):
+    """Corte de caja: renglones ya armados por el front: [izq, der], titulo, o None = raya."""
+    filas = data.get('renglones')
+    if not isinstance(filas, list) or not filas or len(filas) > 300:
+        raise ValueError('corte sin renglones')
+    body = 22
+    cols = _cols(body)
+    rows = [
+        {'text': 'GRACE', 'size': 34, 'align': 'c'},
+        {'text': 'CORTE DE CAJA', 'size': 24, 'align': 'c'},
+        {'text': str(data.get('folio', ''))[:40], 'size': 18, 'align': 'c'},
+        {'rule': True},
+    ]
+    for f in filas:
+        if f is None:
+            rows.append({'rule': True})
+        elif isinstance(f, str):
+            rows += [{'text': f[i:i + cols], 'size': body, 'align': 'c'} for i in range(0, len(f), cols)]
+        else:
+            der = str(f[1])
+            rows.append({'lr': (str(f[0])[:max(1, cols - len(der) - 1)], der), 'size': body})
+    return render_lines_image(rows)
+
 
 @app.route('/imprimir-corte', methods=['POST', 'OPTIONS'])
 def imprimir_corte():
@@ -763,71 +782,10 @@ def imprimir_corte():
         data = request.get_json(force=False, silent=True)
         if not data:
             return cors(jsonify({'ok': False, 'error': 'Se requiere Content-Type: application/json y un cuerpo JSON válido'}), 400)
-        rango_inicio      = data.get('rango_inicio', '')
-        rango_fin         = data.get('rango_fin', '')
-        num_transacciones = data.get('num_transacciones', 0)
-        por_forma_pago    = data.get('por_forma_pago', [])
-        por_departamento  = data.get('por_departamento', [])
-        total_ventas      = float(data.get('total_ventas', 0))
-
-        es_rango = rango_inicio != rango_fin
-        if es_rango:
-            periodo = f"{rango_inicio} al {rango_fin}"
-        else:
-            periodo = rango_inicio
-
+        img = render_corte_image(data)
         p = get_printer()
         try:
-            # Encabezado
-            p.set(align='center', bold=True, double_height=True, double_width=True)
-            p.text("GRACE\n")
-            p.set(align='center', bold=False, double_height=False, double_width=False)
-            p.text("Panaderia & Reposteria\n")
-            p.text("-" * 32 + "\n")
-
-            now = datetime.now()
-            p.set(align='left')
-            p.text(f"PERIODO : {periodo}\n")
-            p.text(f"HORA    : {now.strftime('%H:%M')}\n")
-            p.text(f"No. VENTAS: {num_transacciones}\n")
-            p.text("=" * 32 + "\n")
-            p.set(align='center', bold=True)
-            p.text("** CORTE DE CAJA **\n")
-            p.set(align='left', bold=False)
-            p.text("-" * 32 + "\n")
-
-            # Forma de pago
-            p.set(bold=True)
-            p.text("FORMA DE PAGO\n")
-            p.set(bold=False)
-            p.text("-" * 32 + "\n")
-            for fp in por_forma_pago:
-                label = FORMA_PAGO_LABEL.get(fp.get('forma_pago', ''), fp.get('forma_pago', ''))
-                total = float(fp.get('total', 0))
-                p.text(f"{label.upper():<16}{fmt(total):>16}\n")
-
-            p.text("-" * 32 + "\n")
-
-            # Ventas por categoría
-            p.set(bold=True)
-            p.text("VENTAS POR CATEGORIA\n")
-            p.set(bold=False)
-            p.text("-" * 32 + "\n")
-            for dep in por_departamento:
-                nombre = dep.get('departamento', '')[:16]
-                cant   = dep.get('cantidad', 0)
-                tot    = float(dep.get('total', 0))
-                p.text(f"{nombre:<12}{cant:>4} pz{fmt(tot):>14}\n")
-
-            p.text("=" * 32 + "\n")
-            p.set(bold=True, double_height=True)
-            label_total = "TOTAL PERIODO:" if es_rango else "TOTAL DEL DIA:"
-            p.text(f"{label_total}\n{fmt(total_ventas):>32}\n")
-            p.set(bold=False, double_height=False)
-            p.text("-" * 32 + "\n")
-            p.set(align='center')
-            p.text("GRACIAS POR SU COMPRA\n")
-            p.text("www.panaderiasgrace.mx\n")
+            p.image(img)
             p.text("\n\n")
             p.cut()
         finally:

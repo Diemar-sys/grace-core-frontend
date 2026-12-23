@@ -1,285 +1,61 @@
-/* POSTicket.css — Panel derecho: items, controles, footer, acciones */
+/* Ticket del POS: tabla compacta (estilo SICAR) y barra de total */
+.pos-ticket { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; background: var(--color-surface);
+  border-radius: var(--radius-bento); box-shadow: var(--shadow-bento); }
+.pos-ticket-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: 12px 20px; flex-shrink: 0; }
+.pos-ticket-header h2 { margin: 0; font: 700 20px var(--font-display); color: var(--color-text); }
+.pos-ticket-header label { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 13px; color: var(--color-text-muted); }
+.pos-ticket-header input { width: 230px; min-width: 0; padding: 8px 14px; border: 0; border-radius: var(--radius-pill); background: var(--color-surface-sunk);
+  font: 600 14px var(--font-body); color: var(--color-text); }
+.pos-ticket-items { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.pos-ticket-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: 100%; padding: 24px; text-align: center; color: var(--color-text-muted); }
+.pos-ticket-empty svg { color: var(--color-brand-light); }
+.pos-ticket-empty strong { font: 700 20px var(--font-display); color: var(--color-text); }
 
-/* ── Encabezado del ticket ─────────────────────────── */
-.pos-ticket-header {
-  padding: 16px 20px 12px;
-  border-bottom: 1px solid var(--color-border);
-  flex-shrink: 0;
-}
-.pos-ticket-title {
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--color-brand);
-  margin: 0;
-}
-.pos-ticket-date {
-  font-size: 13px;
-  color: var(--color-text-muted);
-  margin-top: 3px;
-}
+.pos-lineas { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+.pos-lineas th { position: sticky; top: 0; z-index: 1; padding: 9px 10px; background: var(--color-surface-sunk); font: 600 var(--th-size) var(--font-body); color: var(--color-text-muted); text-align: left; }
+.pos-lineas td { padding: 6px 10px; border-bottom: 1px solid var(--color-hairline); color: var(--color-text); }
+.pos-lineas tbody tr { cursor: pointer; }
+.pos-lineas tbody tr:hover { background: var(--color-brand-bg); }
+.pos-lineas tbody .pos-linea--activa, .pos-lineas tbody .pos-linea--activa:hover { background: var(--color-brand-hover); box-shadow: inset 4px 0 0 var(--color-brand); }
+.pos-lineas .pos-col-codigo { width: 84px; padding-left: 20px; color: var(--color-text-muted); font-size: 13px; }
+.pos-lineas .pos-col-nombre { font-weight: 600; }
+.pos-lineas .pos-col-precio { width: 90px; text-align: right; }
+.pos-lineas .pos-col-cant { width: 138px; text-align: center; }
+.pos-lineas .pos-col-importe { width: 110px; text-align: right; font-weight: 700; }
+.pos-lineas .pos-col-quitar { width: 48px; padding-right: 14px; }
+.pos-cant { display: inline-flex; align-items: center; background: var(--color-surface-sunk); border-radius: var(--radius-pill); }
+.pos-cant button { display: grid; place-items: center; width: 34px; height: 34px; min-width: 0; padding: 0 0 2px; margin: 0; border: 0; border-radius: 50%; background: none; font: 600 20px/1 var(--font-body); color: var(--color-brand); cursor: pointer; }
+.pos-cant button:hover { background: var(--color-brand); color: #fff; }
+.pos-cant input { width: 46px; padding: 0; margin: 0; border: 0; background: none; text-align: center; font: 700 16px var(--font-body); color: var(--color-text); appearance: textfield; -moz-appearance: textfield; }
+.pos-cant input::-webkit-inner-spin-button { appearance: none; }
+.pos-quitar { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: none; color: var(--color-text-muted); cursor: pointer; }
+.pos-quitar:hover { background: var(--color-danger-bg); color: var(--color-danger); }
+.pos-ticket :is(button, input):focus-visible { outline: 3px solid var(--color-brand-light); outline-offset: 1px; }
+.pos-solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-/* ── Lista de artículos ────────────────────────────── */
-.pos-ticket-items {
-  flex: 1;
-  overflow-y: auto;
-  min-height: 0;
-}
-.pos-ticket-items::-webkit-scrollbar { width: 4px; }
-.pos-ticket-items::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: 10px; }
+.pos-total { display: flex; align-items: center; gap: var(--space-5); padding: 14px 16px 14px 22px; flex-shrink: 0; background: var(--tv-carbon); color: var(--tv-cream); }
+.pos-total-cuenta { font-size: 14px; }
+.pos-total-cuenta strong { font: 700 20px var(--font-display); color: #fff; }
+.pos-total-cuenta span { display: block; font-size: 13px; opacity: .75; }
+.pos-total-monto { margin-left: auto; display: flex; align-items: baseline; gap: 12px; font: 700 42px/1 var(--font-display); letter-spacing: -.02em; color: #fff; font-variant-numeric: tabular-nums; }
+.pos-total-monto span { font: 500 15px var(--font-body); letter-spacing: 0; opacity: .75; }
+.pos-cobrar { display: flex; align-items: center; gap: 12px; height: 60px; padding: 0 28px; border: 0; border-radius: 17px; background: #16a34a; color: #fff;
+  font: 700 21px var(--font-display); cursor: pointer; transition: background .15s, transform .15s; }
+.pos-cobrar kbd { background: rgba(255,255,255,.22); }
+.pos-cobrar:hover:not(:disabled) { background: #15803d; transform: translateY(-1px); }
+.pos-cobrar:disabled { opacity: .4; cursor: not-allowed; }
 
-.pos-ticket-empty {
-  padding: 48px 20px;
-  text-align: center;
-  color: var(--color-text-muted);
-  font-size: 16px;
+@media (max-width: 1450px) {
+  .pos-lineas .pos-col-codigo { display: none; }
+  .pos-lineas .pos-col-nombre { padding-left: 20px; }
 }
-.pos-ticket-empty span { display: block; font-size: 48px; margin-bottom: 10px; }
-
-.pos-ticket-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 18px;
-  border-bottom: 1px solid #f3f4f6;
-  transition: background 0.1s;
-  cursor: pointer;
-}
-.pos-ticket-item:hover { background: #fafafa; }
-.pos-ticket-item.selected {
-  background: #fef3c7;
-  border-left: 3px solid var(--color-brand);
-}
-.pos-ticket-item.selected:hover { background: #fde68a; }
-
-.pos-ticket-item-name {
-  flex: 1;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--color-text);
-  min-width: 0;
-  word-break: break-word;
-}
-.pos-ticket-item-price {
-  font-size: 12px;
-  color: var(--color-text-muted);
-}
-
-/* ── Controles de cantidad ─────────────────────────── */
-.pos-qty-controls {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex-shrink: 0;
-}
-.pos-qty-btn {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  border: 1.5px solid var(--color-border-input);
-  background: white;
-  color: var(--color-brand);
-  font-size: 20px;
-  font-weight: 700;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.12s;
-  line-height: 1;
-  padding: 0;
-}
-.pos-qty-btn:hover { background: var(--color-brand); color: white; border-color: var(--color-brand); }
-
-.pos-qty-input {
-  width: 42px;
-  text-align: center;
-  border: 1.5px solid var(--color-border-input);
-  border-radius: 6px;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--color-text);
-  font-family: inherit;
-  padding: 3px 0;
-}
-.pos-qty-input:focus { outline: none; border-color: var(--color-brand); }
-
-/* ── Subtotal + botón quitar ───────────────────────── */
-.pos-ticket-item-subtotal {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--color-brand);
-  min-width: 62px;
-  text-align: right;
-  flex-shrink: 0;
-}
-.pos-remove-btn {
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  border: 1px solid #fca5a5;
-  background: transparent;
-  color: #dc2626;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 15px;
-  flex-shrink: 0;
-  transition: background 0.12s;
-  padding: 0;
-}
-.pos-remove-btn:hover { background: #fee2e2; }
-
-/* ── Barra de acciones (Cantidad / Remover) ────────── */
-.pos-action-bar {
-  display: flex;
-  gap: 10px;
-  padding: 10px 18px;
-  border-top: 1px solid var(--color-border);
-  flex-shrink: 0;
-}
-
-.pos-action-btn {
-  flex: 1;
-  padding: 13px 10px;
-  border-radius: var(--radius-input);
-  border: 2px solid var(--color-border-input);
-  font-size: 15px;
-  font-weight: 700;
-  font-family: inherit;
-  cursor: pointer;
-  transition: all 0.13s;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-}
-.pos-action-cantidad {
-  background: white;
-  color: var(--color-brand);
-  border-color: var(--color-brand);
-}
-.pos-action-cantidad:hover:not(:disabled) {
-  background: var(--color-brand);
-  color: white;
-}
-.pos-action-cantidad:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-  border-color: var(--color-border-input);
-  color: var(--color-text-muted);
-}
-.pos-action-remover {
-  background: white;
-  color: #dc2626;
-  border-color: #fca5a5;
-}
-.pos-action-remover:hover {
-  background: #fee2e2;
-  border-color: #dc2626;
-}
-
-/* ── Botón Espera en header ────────────────────────── */
-.pos-espera-badge-btn {
-  padding: 7px 14px;
-  border-radius: var(--radius-input);
-  border: 1.5px solid var(--color-border-input);
-  background: white;
-  color: var(--color-brand);
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-  font-family: inherit;
-  transition: all 0.13s;
-}
-.pos-espera-badge-btn:hover {
-  background: var(--color-brand-hover);
-  border-color: var(--color-brand);
-}
-
-/* ── Footer del ticket ─────────────────────────────── */
-.pos-ticket-footer {
-  border-top: 2px solid var(--color-border);
-  padding: 16px 20px;
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.pos-cliente-row {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-.pos-cliente-label {
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--color-text-muted);
-}
-.pos-cliente-input {
-  padding: 10px 14px;
-  border: 1.5px solid var(--color-border-input);
-  border-radius: var(--radius-input);
-  font-size: 15px;
-  font-family: inherit;
-  color: var(--color-text);
-  background: white;
-}
-.pos-cliente-input:focus {
-  outline: none;
-  border-color: var(--color-brand);
-  box-shadow: 0 0 0 3px rgba(122,63,10,0.1);
-}
-
-.pos-total-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  padding: 6px 0;
-  border-top: 1px solid var(--color-border);
-}
-.pos-total-label { font-size: 15px; font-weight: 600; color: var(--color-text-muted); }
-.pos-total-amount { font-size: 34px; font-weight: 800; color: var(--color-brand); }
-
-.pos-cobrar-btn {
-  width: 100%;
-  padding: 18px;
-  border-radius: var(--radius-input);
-  border: none;
-  background: #16a34a;
-  color: white;
-  font-size: 20px;
-  font-weight: 700;
-  cursor: pointer;
-  letter-spacing: 0.04em;
-  transition: background 0.15s, box-shadow 0.15s;
-  font-family: inherit;
-  box-shadow: 0 4px 14px rgba(22,163,74,0.3);
-}
-.pos-cobrar-btn:hover:not(:disabled) {
-  background: #15803d;
-  box-shadow: 0 6px 20px rgba(22,163,74,0.4);
-}
-.pos-cobrar-btn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
-
-/* ══ RESPONSIVE ════════════════════════════════════════════ */
-@media (max-width: 768px) {
-  .pos-ticket-footer  { padding: 12px 14px; gap: 8px; }
-  .pos-total-amount   { font-size: 26px; }
-  .pos-cobrar-btn     { padding: 14px; font-size: 17px; }
-  .pos-action-bar     { padding: 8px 12px; gap: 8px; }
-}
-
-@media (max-width: 480px) {
-  .pos-ticket-header  { padding: 12px 14px 10px; }
-  .pos-ticket-title   { font-size: 16px; }
-  .pos-ticket-item    { padding: 10px 12px; gap: 7px; }
-  .pos-ticket-item-name { font-size: 14px; }
-  .pos-total-amount   { font-size: 22px; }
-  .pos-cobrar-btn     { padding: 12px; font-size: 16px; }
-  .pos-qty-btn        { width: 28px; height: 28px; font-size: 18px; }
-  .pos-qty-input      { width: 36px; font-size: 14px; }
+@media (max-width: 600px) {
+  .pos-lineas .pos-col-precio { display: none; }
+  .pos-lineas .pos-col-cant { width: 116px; }
+  .pos-lineas .pos-col-importe { width: 84px; }
+  .pos-ticket-header input { width: 150px; }
+  .pos-total { flex-wrap: wrap; gap: 10px; padding: 12px 14px; }
+  .pos-total-monto { font-size: 32px; }
+  .pos-cobrar { width: 100%; justify-content: center; height: 52px; }
+  .pos-cobrar kbd { display: none; }
 }

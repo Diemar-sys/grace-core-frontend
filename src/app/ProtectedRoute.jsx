@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { auth } from '../compartido/services/frappeAuth';
-import { getRoleConfig } from './roles';
+import { getRoleConfig, modulosConsulta } from './roles';
 import { useAutoUppercase } from '../compartido/hooks/useAutoUppercase';
 import { loadAppConfig } from '../compartido/services/appConfig';
 import { loadSucursalesConfig } from '../compartido/services/sucursalesConfig';
@@ -28,7 +28,8 @@ function ProtectedRoute({ children }) {
   // Normalizar pathname: eliminar trailing slash para evitar bypass con "/ruta/"
   const path = location.pathname.replace(/\/$/, '') || '/';
 
-  if (!config.rutas.includes(path)) {
+  const permitida = path === '/consultas/pos' ? modulosConsulta(user).includes('pos') : config.rutas.includes(path);
+  if (!permitida) {
     return <Navigate to={config.inicio} replace />;
   }
 

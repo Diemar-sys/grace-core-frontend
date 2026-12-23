@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { User, LogOut } from "lucide-react";
 import { auth } from "../../compartido/services/frappeAuth";
-import { getRoleConfig } from "../../app/roles";
+import { getRoleConfig, modulosConsulta } from "../../app/roles";
 import { TENANT } from "../../compartido/config/tenant";
 import { MODULOS, MODULOS_CONSULTAS, MODULOS_REPORTES, MODULOS_CONFIG } from "../../app/modulos";
 import Reloj from "../../app/Reloj";
@@ -220,7 +220,7 @@ function Panel() {
           // procesos/estadisticas: siempre "próximamente" (deshabilitado).
           const habilitado = {
             operaciones:   roleConfig.modulosPanel.length > 0,
-            consultas:     roleConfig.modulosPanel.length > 0,
+            consultas:     modulosConsulta(user).length > 0,
             procesos:      false,
             reportes:      !!roleConfig.reportes,
             estadisticas:  false,
@@ -250,7 +250,7 @@ function Panel() {
       {/* CONTENIDO */}
       <div className="panel-body">
         {seccion === "operaciones" && <ContenidoOperaciones modulosPermitidos={roleConfig.modulosPanel} />}
-        {seccion === "consultas" && <ContenidoConsultas modulosPermitidos={roleConfig.modulosPanel} />}
+        {seccion === "consultas" && <ContenidoConsultas modulosPermitidos={modulosConsulta(user)} />}
         {seccion === "procesos" && <Proximamente titulo="Procesos" />}
         {seccion === "reportes" && (roleConfig.reportes
           ? <ContenidoReportes />

@@ -11,7 +11,10 @@
 import FrappeBase from './FrappeBase';
 import { DEFAULT_CUSTOMER } from '../config/constants';
 import { TENANT } from '../config/tenant';
+import type { PorRecibir } from '../../modulos/operaciones/punto-de-venta/recepcion';
+import type { DetalleVenta } from '../../modulos/consultas/punto-de-venta/POSHistorial';
 import type { OutboxVenta } from '../db/db';
+import type { Caja, Contado, Corte, CorteResumen } from '../../modulos/consultas/punto-de-venta/corteTicket';
 
 /** Ruta base de los métodos whitelisted del POS */
 const POS_METHOD = (fn: string) =>
@@ -43,6 +46,10 @@ interface ItemInput {
  * el corte de caja no cuadraría. Misma familia del bug tabSessions.lastupdate.
  */
 const fechaLocal = (d: Date = new Date()): string => d.toLocaleDateString('sv');
+
+/** «$1,500» → «1500»: el servidor valida el monto, no el formato. */
+const sinFormato = (s: string): string => s.replace(/[$,\s]/g, '');
+const contadoLimpio = (c: Contado) => Object.fromEntries(Object.entries(c).map(([f, v]) => [f, sinFormato(v)]));
 
 class FrappePOSService extends FrappeBase {
   _posProfileData: PosProfileData | null = null;
@@ -154,18 +161,32 @@ class FrappePOSService extends FrappeBase {
   // CORTE DE CAJA Y REPORTES (endpoints Python)
   // ─────────────────────────────────────────────────
 
-  /**
-   * Obtiene el corte de caja de un rango de fechas.
-   * @param {string} fechaInicio - Fecha ISO YYYY-MM-DD.
-   * @param {string} [fechaFin]  - Fecha fin ISO. Default: igual a fechaInicio.
-   * @returns {Promise<Object>} Datos del corte de caja.
-   */
-  async getCorteCaja(fechaInicio: string, fechaFin: string | null = null) {
-    const fin = fechaFin || fechaInicio;
-    const posProfile = await this.getPOSProfile();
-    const params = new URLSearchParams({ fecha_inicio: fechaInicio, fecha_fin: fin, pos_profile: posProfile });
-    const json = await this._fetch(`${POS_METHOD('get_corte_caja')}?${params}`);
-    return json?.message;
+  /** corte_api: _fetch devuelve null sin red; aquí eso es un error que se dice, no un corte vacío. */
+  private async _corte(fn: string, body?: object, modulo = 'corte_api'): Promise<any> {
+    const json = await this._fetch(`/api/method/${TENANT.frappeApp}.api.${modulo}.${fn}`,
+      body ? { method: 'POST', body: JSON.stringify(body) } : {});
+    if (!json) throw new Error('Sin conexión. Revisa la red y vuelve a intentar.');
+    return json.message;
+  }
+  /** «Recibir pan»: la tienda la pone el servidor por la sesión. */
+  porRecibir(): Promise<PorRecibir> { return this._corte('por_recibir', undefined, 'recepcion_api'); }
+  recibirPan(uuid: string, renglones: { item_code: string; contado: number }[]): Promise<PorRecibir> {
+    return this._corte('recibir', { uuid, renglones }, 'recepcion_api');
+  }
+  deshacerRecepcion(recepcion: string): Promise<PorRecibir> { return this._corte('deshacer', { recepcion }, 'recepcion_api'); }
+  cajasCorte(): Promise<Caja[]> { return this._corte('cajas'); }
+  verCorte(corte: string): Promise<Corte> { return this._corte(`ver?corte=${encodeURIComponent(corte)}`); }
+  historialCortes(): Promise<CorteResumen[]> {
+    return this._corte(`historial?desde=${fechaLocal(new Date(Date.now() - 6 * 86_400_000))}`);
+  }
+  moverCaja(caja: string, tipo: string, importe: string, motivo: string): Promise<void> {
+    return this._corte('mover', { caja, tipo, importe: sinFormato(importe), motivo });
+  }
+  contarCaja(caja: string, contado: Contado): Promise<Corte> {
+    return this._corte('contar', { caja, contado: contadoLimpio(contado) });
+  }
+  cerrarCorte(corte: string, contado: Contado, retirado: string, nota: string): Promise<Corte> {
+    return this._corte('cerrar', { corte, contado: contadoLimpio(contado), retirado: sinFormato(retirado), nota });
   }
 
   /**
@@ -184,6 +205,13 @@ class FrappePOSService extends FrappeBase {
   // ─────────────────────────────────────────────
   // HISTORIAL
   // ─────────────────────────────────────────────
+
+  /** El ticket de una venta. Sin red es un error que se dice, no un ticket vacío. */
+  async getVentaDetalle(venta: string): Promise<DetalleVenta> {
+    const json = await this._fetch(`${POS_METHOD('get_venta_detalle')}?venta=${encodeURIComponent(venta)}`);
+    if (!json) throw new Error('Sin conexión. Revisa la red y vuelve a intentar.');
+    return json.message;
+  }
 
   /**
    * Obtiene las ventas registradas en una fecha dada (hoy por defecto).

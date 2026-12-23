@@ -585,25 +585,13 @@
 
 /* ══ TOAST ════════════════════════════════════════ */
 .pos-toast {
-  position: fixed;
-  bottom: 28px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: #16a34a;
-  color: white;
-  padding: 14px 26px;
-  border-radius: 12px;
-  font-size: 15px;
-  font-weight: 600;
-  z-index: 3000;
-  box-shadow: 0 8px 24px rgba(22,163,74,0.35);
-  animation: toastIn 0.2s ease;
-  white-space: nowrap;
+  /* Arriba: abajo tapaba el total y el botón Cobrar */
+  position: fixed; top: 18px; left: 50%; transform: translateX(-50%); z-index: 3000;
+  max-width: calc(100vw - 32px); padding: 13px 24px; border-radius: var(--radius-pill);
+  background: var(--tv-carbon); color: #fff; font: 600 15px var(--font-body);
+  box-shadow: 0 12px 32px rgba(0,0,0,.28); animation: posToastIn .2s ease; pointer-events: none;
 }
-@keyframes toastIn {
-  from { opacity: 0; transform: translateX(-50%) translateY(12px); }
-  to   { opacity: 1; transform: translateX(-50%) translateY(0); }
-}
+@keyframes posToastIn { from { opacity: 0; transform: translate(-50%, -12px); } to { opacity: 1; transform: translate(-50%, 0); } }
 
 /* ══ IMPRESIÓN ════════════════════════════════════ */
 @media print {

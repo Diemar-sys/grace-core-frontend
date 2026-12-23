@@ -49,10 +49,11 @@ class FrappeAuthService extends FrappeBase {
     const emailData = await emailRes.json();
     const email = emailData.message;
 
-    const [role, posProfile, puedeCuentas] = await Promise.all([
+    const [role, posProfile, puedeCuentas, puedeCorte] = await Promise.all([
       this._fetchRole(),
       this._fetchPOSProfile(),
-      this._fetchPuedeCuentas(),
+      this._fetchPuede('cuentas_api.puede_administrar_cuentas'),
+      this._fetchPuede('pos_api.puede_corte'),
     ]);
     localStorage.setItem('frappe_user', JSON.stringify({
       email,
@@ -60,6 +61,7 @@ class FrappeAuthService extends FrappeBase {
       role,
       posProfile,
       puedeCuentas,
+      puedeCorte,
     }));
 
     // Pre-cargar configs dinámicos para que reads síncronos (buildTaxes,
@@ -121,11 +123,10 @@ class FrappeAuthService extends FrappeBase {
     }
   }
 
-  async _fetchPuedeCuentas() {
+  /** ¿El servidor dice que sí? Sirve para el menú; el permiso real lo exige cada endpoint. */
+  async _fetchPuede(metodo: string): Promise<boolean> {
     try {
-      const res = await fetch(
-        '/api/method/gestion_panaderia.api.cuentas_api.puede_administrar_cuentas'
-      );
+      const res = await fetch(`/api/method/gestion_panaderia.api.${metodo}`);
       if (!res.ok) return false;  // fail-closed
       const data = await res.json();
       return data.message === true;

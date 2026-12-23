@@ -64,6 +64,7 @@ Raíz de `src/`: `main.jsx` (monta `<App/>` en `FrappeProvider`, `enableSocket=f
 | `modulos.jsx` | Tiles del Panel: módulo, ruta, icono (operación, consultas, reportes, config). |
 | `PildoraMantenimiento.tsx` | Cuenta regresiva del aviso junto al reloj de la barra. |
 | `ProtectedRoute.jsx` | Guard de rutas: sin sesión → `/login`, ruta fuera del rol → su inicio. Precarga `appConfig` y `sucursalesConfig` (dependencia = email, no el objeto `user`). |
+| `ProtectedRoute.test.tsx` | Quién entra al corte/historial del POS y quién no. |
 | `Reloj.tsx` | Fecha/hora local de la barra, un tic por minuto. |
 | `roles.ts` | Niveles (Vendedor, Almacén, Operaciones, Gerente, Repartidor, Cliente): módulos y rutas de cada uno. |
 
@@ -134,10 +135,14 @@ Tests: `ConsultaPedido.totales.test.ts`.
 | Archivo | Qué es |
 |---|---|
 | `ConsultasPOS.jsx` | Historial, cancelación (solo Gerente), corte. |
-| `corteTemplate.ts` | Plantilla del ticket de corte de caja. |
 | `POSHistorial.css` | Estilos de esta pantalla. |
-| `POSHistorial.jsx` | Historial de ventas del POS. |
-| `POSModalCorte.jsx` | Modal del corte de caja. |
+| `POSHistorial.tsx` | Historial de ventas del POS con detalle y cancelar. 🔴 Lo pendiente de corte sale sin importes (corte ciego). |
+| `CorteCaja.tsx` | Corte de caja 🔴 **ciego**: se cuenta primero, el sistema enseña lo esperado después. Fondo, entradas/salidas, categorías, cortes anteriores. |
+| `CorteCaja.css` | Estilos de esta pantalla. |
+| `corteTicket.ts` | Puro: ticket del corte, ventas en efectivo, cortes que no cuadran. |
+| `Categorias.tsx` · `FormaPago.tsx` | Pedazos que comparten corte e historial. |
+
+Tests: `corteTicket.test.ts`, `CorteCaja.render.test.tsx`, `POSHistorial.render.test.tsx`.
 
 ### `modulos/consultas/tablero/`
 
@@ -307,6 +312,15 @@ Tests: `charolas.test.ts`, `gruposDestino.test.ts`, `Pedido.fecha.test.tsx`, `pe
 | `POSModalEspera.jsx` | Ventas en espera. |
 | `POSTicket.css` | Estilos de esta pantalla. |
 | `POSTicket.jsx` | Ticket de la venta. |
+| `POSCodigo.tsx` · `POSCodigo.css` | Barra del POS: código o nombre + Enter (`30*3001`), acciones con tecla y «Recibir pan (N)». |
+| `POSModalCobro.css` | Estilos del cobro. |
+| `PanDibujo.tsx` | Dibujos SVG del pan por nombre (`dibujoDe`). |
+| `RecibirPan.tsx` · `RecibirPan.css` | «Recibir pan» (F9): la tienda ve lo mandado y escribe lo CONTADO, que es su existencia. 🔴 El uuid no cambia hasta que el servidor conteste: reintentar no suma doble. |
+| `FilaRecibir.tsx` | Un pan de la lista, con memo (props sueltas). |
+| `usePorRecibir.ts` | Lo mandado hoy EN VIVO (`pan_enviado` por socket + respaldo cada minuto). |
+| `recepcion.ts` | Puro: faltan / completo / de más, y lo que se manda. |
+
+Tests: `POS.codigoCobro.test.tsx`, `RecibirPan.test.tsx`.
 
 ### `modulos/operaciones/venta-b2b/`
 
@@ -444,7 +458,7 @@ Tests: `ConfirmModal.test.jsx`, `ModalEntradaPan.candado.test.tsx`, `ModalEntrad
 
 | Archivo | Qué es |
 |---|---|
-| `posUtils.ts` | Cuentas puras del POS (totales, cambio). |
+| `posUtils.ts` | Cuentas puras del POS (totales, cambio, reparto entre formas de pago, código con multiplicador). |
 
 Tests: `posUtils.test.js`.
 
@@ -497,7 +511,7 @@ Tests: `useAutoUppercase.test.jsx`, `useConexion.test.jsx`, `useInsumoForm.codig
 | `frappeHoja.ts` | `hoja_api` (mismo nombre en camelCase): hoja, guardar, guardarTodo, confirmarEnvio, reabrirEnvio, guardarMerma, confirmar, corregir, cerrarLlegada, reabrirLlegada, cobrosDeFactura, deshacerCobro, panesParaAgregar, agregarPan, miHoja, guardarRegreso, vistaBolillo, guardarBolillo, destinos, deudores, estadoCuenta, liquidar, rentabilidadCamionetas, guardarMermasCamioneta, cerrarMermaCamioneta, reabrirMermaCamioneta, registrarEntrega, reporteGrupo, guardarCuentaPuertaReal. `puedeRealizado` (pestaña de producción realizada). |
 | `frappeInventory.ts` | Catálogo: almacenes, grupos, UOM, CRUD de Item, stock, `siguienteCodigoInterno`. `GRUPOS_PARA_VENTA` (ABARROTES, VELAS) = reventa: precio de venta y compra, en el catálogo y en B2B. 🔴 `getPresentaciones` por `inventory_api.presentaciones`, NO por `Custom Field` (solo lo lee System Manager: a Guillermo le salían BIDON/PAQUETE en «Unidad de medida»). |
 | `frappePedido.ts` | Importar Excel, fechas, tablero, valorización, sugerencia de envío. |
-| `frappePOS.ts` | Perfil POS, productos, `crearVentaOffline` (lo llama el outbox), corte, historial, cancelar. |
+| `frappePOS.ts` | Perfil POS, productos, `crearVentaOffline` (lo llama el outbox), corte, historial, cancelar, recibir pan. |
 | `frappeProduccion.ts` | BOM, costeo, entrada de pan, `entradoHoy`. |
 | `frappePurchase.ts` | Compras: confirmar/cancelar, consolidar, revertir pagado (con contraseña), reporte fiscal (`reportes_api.reporte_compras_mensual`, lo suma la base), `getKilosComprados`, escáner (`esCodigoDeBarras`, `buscarPorCodigo`, `ligarCodigo`). |
 | `frappeSales.ts` | Venta B2B, CxC, cobros. 🔴 Factura de la Hoja: el factor de impuesto sale de `custom_impuesto` del Item (`renglonDeFactura`), no de la plantilla. |

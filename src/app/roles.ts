@@ -84,6 +84,15 @@ export const ROLES: Record<string, RoleConfig> = {
   },
 };
 
+/** Módulos de la pestaña Consultas. 🔴 Las ventas del POS van por persona (rol «Corte de Caja»), no por nivel:
+ *  Guillermo es Gerente y no corta; Miriam o Fernando pueden cortar con cualquier nivel. Cortesía: el servidor vuelve a exigir el rol.
+ *  Sesión de antes del cambio (sin `puedeCorte`): por nivel, hasta que vuelva a entrar. */
+export function modulosConsulta(user: { role: string; puedeCorte?: boolean } | null): string[] {
+  const modulos = getRoleConfig(user?.role ?? '').modulosPanel;
+  const puede = user?.puedeCorte ?? modulos.includes('pos');
+  return [...modulos.filter(m => m !== 'pos'), ...(puede ? ['pos'] : [])];
+}
+
 export const NIVELES_VALIDOS = Object.keys(ROLES);
 
 // Fail-closed: nivel desconocido → Vendedor (mínimo privilegio).

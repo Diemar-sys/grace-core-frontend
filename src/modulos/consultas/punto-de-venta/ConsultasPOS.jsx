@@ -1,14 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
 import Layout from '../../../app/Layout';
 import POSHistorial from './POSHistorial';
-import POSModalCorte from './POSModalCorte';
+import CorteCaja from './CorteCaja';
 import ConfirmModal from '../../../compartido/components/modals/ConfirmModal';
 import ModalError from '../../../compartido/components/modals/ModalError';
 import { posService } from '../../../compartido/services/frappePOS';
-import { auth } from '../../../compartido/services/frappeAuth';
-import { generarHTMLCorte } from './corteTemplate';
-import { imprimirHTML } from '../../../compartido/utils/print/printUtils';
-import { imprimirCorteTermico } from '../../../compartido/services/printService';
 import '../../../compartido/styles/global.css';
 import '../../../compartido/styles/Panel.css';
 import '../../../compartido/styles/pos/POSModals.css';
@@ -24,8 +20,18 @@ const IconHistorial = () => (
   </svg>
 );
 
+const IconCaja = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24"
+    fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="2" y="6" width="20" height="12" rx="2" />
+    <circle cx="12" cy="12" r="2.5" />
+    <path d="M6 12h.01M18 12h.01" />
+  </svg>
+);
+
 const SUB_OPCIONES = [
   { key: 'historial', nombre: 'Historial de Ventas', sub: 'Consulta de ventas por fecha', icon: <IconHistorial />, color: '#bf360c', bg: '#fbe9e7' },
+  { key: 'corte', nombre: 'Corte de Caja', sub: 'Contar la caja y cerrar el turno', icon: <IconCaja />, color: '#2e7d32', bg: '#e8f5e9' },
 ];
 
 function LandingConsultasPOS({ onSeleccionar }) {
@@ -62,16 +68,16 @@ function ConsultasPOS() {
   const [datosReporte,   setDatosReporte]   = useState(null);
   const [loadingReporte, setLoadingReporte] = useState(false);
 
-  const [modalCorte,   setModalCorte]   = useState(false);
-  const [datosCorte,   setDatosCorte]   = useState(null);
-  const [loadingCorte, setLoadingCorte] = useState(false);
-  const [errorCorte,   setErrorCorte]   = useState('');
   const [cancelTarget, setCancelTarget] = useState(null);
   const [cancelLoading, setCancelLoading] = useState(false);
   const [errorModal,   setErrorModal]   = useState(null);
 
-  // puedeCancel se mantiene como derivado de la sesión actual para el render de botones
-  const puedeCancel = auth.getUser()?.role === 'Gerente';
+  // Entra, corta y cancela solo quien tiene el rol «Corte de Caja»: lo dice el servidor (cajas() truena si no lo tiene)
+  const [puedeCorte, setPuedeCorte] = useState(false);
+  const [sinAcceso, setSinAcceso] = useState('');
+  useEffect(() => {
+    posService.cajasCorte().then(() => setPuedeCorte(true)).catch(e => setSinAcceso(e.message || 'No se pudo abrir.'));
+  }, []);
 
   useEffect(() => {
     if (vista !== 'historial') return;
@@ -118,10 +124,6 @@ function ConsultasPOS() {
   }, []);
 
   const cancelarVenta = useCallback((name) => {
-    if (auth.getUser()?.role !== 'Gerente') {
-      setErrorModal({ title: 'Sin permisos', message: 'Tu usuario no tiene permisos para cancelar ventas.' });
-      return;
-    }
     setCancelTarget(name);
   }, []);
 
@@ -142,42 +144,15 @@ function ConsultasPOS() {
     }
   }, [cancelTarget]);
 
-  const abrirCorte = useCallback(async () => {
-    setModalCorte(true);
-    setErrorCorte('');
-    setDatosCorte(null);
-    setLoadingCorte(true);
-    try {
-      const data = await posService.getCorteCaja(rangoInicio, rangoFin);
-      setDatosCorte(data);
-    } catch (err) {
-      setErrorCorte(err.message || 'Error al generar el corte');
-    } finally {
-      setLoadingCorte(false);
-    }
-  }, [rangoInicio, rangoFin]);
-
-  const imprimirCorte = useCallback(async () => {
-    if (!datosCorte) return;
-    try {
-      await imprimirCorteTermico({
-        rango_inicio:      rangoInicio,
-        rango_fin:         rangoFin,
-        num_transacciones: datosCorte.num_transacciones,
-        por_forma_pago:    datosCorte.por_forma_pago,
-        por_departamento:  datosCorte.por_departamento,
-        total_ventas:      datosCorte.total_ventas,
-      });
-    } catch {
-      imprimirHTML(generarHTMLCorte(datosCorte, rangoInicio, rangoFin));
-    }
-  }, [datosCorte, rangoInicio, rangoFin]);
-
   return (
     <Layout>
-      {vista === null && (
+      {sinAcceso && <p className="no-data" role="alert">{sinAcceso}</p>}
+
+      {vista === null && puedeCorte && (
         <LandingConsultasPOS onSeleccionar={setVista} />
       )}
+
+      {vista === 'corte' && <CorteCaja />}
 
       {vista === 'historial' && (
         <POSHistorial
@@ -193,21 +168,8 @@ function ConsultasPOS() {
           setHoy={setHoy}
           setEstaSemana={setEstaSemana}
           setEsteMes={setEsteMes}
-          onAbrirCorte={abrirCorte}
-          puedeCancel={puedeCancel}
-          onVolver={() => setVista(null)}
-        />
-      )}
-
-      {modalCorte && (
-        <POSModalCorte
-          datosCorte={datosCorte}
-          loadingCorte={loadingCorte}
-          errorCorte={errorCorte}
-          rangoInicio={rangoInicio}
-          rangoFin={rangoFin}
-          imprimirCorte={imprimirCorte}
-          onCerrar={() => setModalCorte(false)}
+          onAbrirCorte={puedeCorte ? () => setVista('corte') : null}
+          puedeCancel={puedeCorte}
         />
       )}
 

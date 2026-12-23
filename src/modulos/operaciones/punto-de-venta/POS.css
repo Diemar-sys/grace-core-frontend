@@ -29,43 +29,10 @@
 .pos-outbox-error button:active { background: #b91c1c; }
 
 /* ══ LAYOUT PRINCIPAL ════════════════════════════════ */
-.pos-view {
-  display: flex;
-  gap: 0;
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-  border-radius: var(--radius-card);
-  border: 1px solid var(--color-border);
-  background: var(--color-surface, #fff);
-  box-shadow: 0 2px 12px rgba(122,63,10,0.08);
-}
+/* Productos a la izquierda; ticket y total a la derecha, más ancho. */
+.pos-pantalla { display: flex; flex-direction: column; gap: 14px; flex: 1; min-height: 0; }
+.pos-view { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); grid-template-rows: minmax(0, 1fr); gap: 16px; flex: 1; min-height: 0; }
 
-/* ══ PANEL IZQUIERDO — CATÁLOGO ══════════════════════ */
-.pos-left {
-  flex: 3;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  background: var(--color-brand-bg);
-  border-right: 2px solid var(--color-border);
-}
-
-/* ══ PANEL DERECHO — TICKET ══════════════════════════ */
-.pos-right {
-  flex: 2;
-  min-width: 340px;
-  display: flex;
-  flex-direction: column;
-  background: var(--color-surface, #fff);
-}
-
-/* ══ RESPONSIVE ════════════════════════════════════ */
-@media (max-width: 900px) {
-  .pos-view  { flex-direction: column; }
-  .pos-right { flex: none; width: 100%; max-height: 45vh; min-width: unset; }
-}
-
-@media (max-width: 480px) {
-  .pos-right { max-height: 50vh; }
+@media (max-width: 1000px) {
+  .pos-view { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(220px, 1fr) minmax(300px, 1.3fr); }
 }

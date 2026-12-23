@@ -2,7 +2,7 @@
 import { useLocation, useNavigate, useSearchParams, Link } from "react-router-dom";
 import { User, LogOut, RefreshCw } from "lucide-react";
 import { auth } from "../compartido/services/frappeAuth";
-import { getRoleConfig } from "./roles";
+import { getRoleConfig, modulosConsulta } from "./roles";
 import { TENANT } from "../compartido/config/tenant";
 import { useVersionNueva } from "../compartido/hooks/useVersionNueva";
 import Reloj from "./Reloj";
@@ -118,12 +118,14 @@ function Layout({ children }) {
           >
             Operaciones
           </Link>
-          <Link
-            to="/panel?seccion=consultas"
-            className={"layout-menu-btn" + (enConsultas ? " active" : "")}
-          >
-            Consultas
-          </Link>
+          {modulosConsulta(user).length > 0 ? (
+            <Link
+              to="/panel?seccion=consultas"
+              className={"layout-menu-btn" + (enConsultas ? " active" : "")}
+            >
+              Consultas
+            </Link>
+          ) : <span className="layout-menu-btn disabled">Consultas</span>}
           <span className="layout-menu-btn disabled">Procesos</span>
           {roleConfig.reportes ? (
             <Link

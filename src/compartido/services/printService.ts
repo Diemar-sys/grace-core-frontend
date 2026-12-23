@@ -9,10 +9,6 @@ import { agruparPorTasa, subtotalPartidas, importePartida, ajusteDerivado } from
 // (items, pagos, desgloses) varían por flujo → tipos laxos a propósito; el print
 // server valida su propio contrato. Ponytail: tipar cada campo aquí es low-value.
 interface TicketData { items: any[]; cliente: any; pagos: any; total: number; cambio?: number; }
-interface CorteData {
-  rango_inicio: any; rango_fin: any; num_transacciones: any;
-  por_forma_pago: any; por_departamento: any; total_ventas: any;
-}
 type EgresoRow = Record<string, any>;
 
 export async function imprimirTicketTermico({ items, cliente, pagos, total, cambio = 0 }: TicketData) {
@@ -28,13 +24,14 @@ export async function imprimirTicketTermico({ items, cliente, pagos, total, camb
   return data;
 }
 
-export async function imprimirCorteTermico({ rango_inicio, rango_fin, num_transacciones, por_forma_pago, por_departamento, total_ventas }: CorteData) {
+/** `renglones`: [izquierda, derecha], título, o null = raya (corteTicket.ts `renglonesCorte`). */
+export async function imprimirCorteTermico(folio: string, renglones: ([string, string] | string | null)[]) {
   const url = await rutaTermica('/imprimir-corte');
   if (!url) return null;   // canceló: sin ticket
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ rango_inicio, rango_fin, num_transacciones, por_forma_pago, por_departamento, total_ventas }),
+    body: JSON.stringify({ folio, renglones }),
   });
   const data = await res.json();
   if (!data.ok) throw new Error(data.error || 'Error al imprimir corte');

@@ -1,11 +1,17 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import Layout from '../../../app/Layout';
+import POSCodigo from './POSCodigo';
 import POSCatalogo from './POSCatalogo';
 import POSTicket from './POSTicket';
 import POSModalCobro from './POSModalCobro';
 import POSModalEspera from './POSModalEspera';
 import POSModalCantidad from './POSModalCantidad';
-import { fmt, calcularCobro } from '../../../compartido/components/pos/posUtils';
+import RecibirPan from './RecibirPan';
+import { usePorRecibir } from './usePorRecibir';
+import { porContar } from './recepcion';
+import {
+  fmt, calcularCobro, buscarProductos, elegirProducto, leerCodigo, pagarTodoCon, MAX_PIEZAS_CODIGO, PAGOS_VACIOS,
+} from '../../../compartido/components/pos/posUtils';
 import { generarHTMLTicket } from '../../../compartido/utils/print/ticketTemplate';
 import { imprimirHTML } from '../../../compartido/utils/print/printUtils';
 import { imprimirTicketTermico } from '../../../compartido/services/printService';
@@ -18,8 +24,6 @@ import { seedCatalogo, seedStock, drainOutbox, contarErrores, reintentarErrores 
 import { generateUUID } from '../../../compartido/db/uuid';
 import { DEFAULT_CUSTOMER } from '../../../compartido/config/constants';
 
-const PAGOS_INIT = { Efectivo: '', Tarjeta: '', Transferencia: '' };
-
 
 function PuntoDeVenta() {
   // ── Catálogo ──────────────────────────────────
@@ -28,8 +32,12 @@ function PuntoDeVenta() {
   const todosProductos = useLiveQuery(() => db.catalogo.toArray(), [], []);
   const stockRaw = useLiveQuery(() => db.stock.toArray(), [], []);
   const stockMap = useMemo(
-    () => new Map(stockRaw.map(s => [s.item_code, s.qty])),
-    [stockRaw]
+    // `factor`: el abarrote por Kg se guarda en kilos y se vende por bolsa → bolsas que hay
+    () => {
+      const factor = new Map(todosProductos.map(p => [p.item_code, p.factor || 1]));
+      return new Map(stockRaw.map(s => [s.item_code, Math.floor(s.qty / (factor.get(s.item_code) || 1) + 1e-6)]));
+    },
+    [stockRaw, todosProductos]
   );
 
   const departamentos = useMemo(() => {
@@ -60,10 +68,12 @@ function PuntoDeVenta() {
   // ── Selección + cantidad ──────────────────────
   const [itemSeleccionado, setItemSeleccionado] = useState(null);
   const [modalCantidad, setModalCantidad] = useState(false);
+  const [recibiendo, setRecibiendo] = useState(false);
+  const { datos: porRecibir, error: errorRecibir, releer: releerRecibir, poner: ponerRecibido } = usePorRecibir();
 
   // ── Cobro ───────────────────────────────────
   const [modalCobrar, setModalCobrar] = useState(false);
-  const [pagos, setPagos] = useState(PAGOS_INIT);
+  const [pagos, setPagos] = useState(PAGOS_VACIOS);
   const [loadingCobro, setLoadingCobro] = useState(false);
   const [errorCobro, setErrorCobro] = useState('');
 
@@ -114,43 +124,38 @@ function PuntoDeVenta() {
   // ─────────────────────────────────────────────
   // FILTRADO EN CLIENTE
   // ─────────────────────────────────────────────
-  const productosFiltrados = useMemo(() => {
-    const q = busqueda.trim().toLowerCase();
-    return todosProductos.filter(p => {
-      const matchBusq = !q ||
-        p.item_name.toLowerCase().includes(q) ||
-        (p.item_code || '').toLowerCase().includes(q) ||
-        (p.custom_código_interno || '').toLowerCase().includes(q);
-      const matchDept = !departamento ||
-        (p.custom_departamento || '').toLowerCase().includes(departamento.toLowerCase());
-      return matchBusq && matchDept;
-    });
-  }, [todosProductos, busqueda, departamento]);
+  const { codigo: buscado } = leerCodigo(busqueda);   // «30*negr» busca negr
+  const productosFiltrados = useMemo(
+    () => buscarProductos(todosProductos, buscado, departamento), [todosProductos, buscado, departamento]);
+  const elegido = useMemo(
+    () => elegirProducto(todosProductos, buscado, departamento), [todosProductos, buscado, departamento]);
 
 
   // ─────────────────────────────────────────────
   // TICKET — helpers
   // ─────────────────────────────────────────────
-  const agregarProducto = useCallback((prod) => {
+  const agregarProducto = useCallback((prod, piezas = 1) => {
     const qty = stockMap.get(prod.item_code);
     if (qty !== undefined && qty <= 0) {
-      showToast(`⚠ ${prod.item_name}: caché indica agotado — verifica existencia física`);
+      showToast(`${prod.item_name}: el sistema no tiene existencia. Verifica que haya.`);
     }
     setTicket(prev => {
       const existing = prev.find(i => i.item_code === prod.item_code);
       if (existing) {
         return prev.map(i =>
-          i.item_code === prod.item_code ? { ...i, qty: i.qty + 1 } : i
+          i.item_code === prod.item_code ? { ...i, qty: i.qty + piezas } : i
         );
       }
       return [...prev, {
         item_code: prod.item_code,
         item_name: prod.item_name,
-        qty: 1,
+        qty: piezas,
         precio: parseFloat(prod.custom_precio_de_venta) || 0,
         stock_uom: prod.stock_uom || 'PZA',
+        factor: prod.factor || 1,
       }];
     });
+    setItemSeleccionado(prod.item_code);   // lo último agregado es a lo que apuntan F4 y F6
     // showToast va excluido a proposito: es useCallback(deps=[]), su identidad
     // nunca cambia. Meterlo recrearia agregarProducto en cada render sin motivo.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -181,7 +186,7 @@ function PuntoDeVenta() {
     setTicket([]);
     setCliente(DEFAULT_CUSTOMER);
     setItemSeleccionado(null);
-    setPagos({ Efectivo: '', Tarjeta: '', Transferencia: '' });
+    setPagos(PAGOS_VACIOS);
   }, []);
 
   // ─────────────────────────────────────────────
@@ -192,6 +197,19 @@ function PuntoDeVenta() {
     clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(''), 4_000);
   }, []);
+
+  const agregarCodigo = useCallback((tecleado) => {
+    const { piezas, codigo } = leerCodigo(tecleado);
+    if (!codigo) return;
+    if (!piezas) { showToast(`La cantidad va de 1 a ${MAX_PIEZAS_CODIGO}`); return; }
+    const prod = elegirProducto(todosProductos, codigo, departamento);
+    if (!prod) {
+      const parecidos = buscarProductos(todosProductos, codigo, departamento).length;
+      showToast(parecidos ? `«${codigo}» no es un código completo o lo comparten varios: elige de la lista` : `No encontré «${codigo}»`);
+      return;
+    }
+    agregarProducto(prod, piezas);
+  }, [todosProductos, departamento, agregarProducto, showToast]);
 
   // ─────────────────────────────────────────────
   // ESPERA
@@ -244,19 +262,35 @@ function PuntoDeVenta() {
   }, [itemSeleccionado, setCantidadDirecta]);
 
   // ─────────────────────────────────────────────
-  // REMOVER
+  // ACCIONES Y TECLAS
   // ─────────────────────────────────────────────
-  const removerItem = useCallback(() => {
-    if (itemSeleccionado) {
-      quitarItem(itemSeleccionado);
-      setItemSeleccionado(null);
-    } else {
-      limpiarTicket();
-    }
-  }, [itemSeleccionado, quitarItem, limpiarTicket]);
+  const quitarSeleccionado = () => { if (itemSeleccionado) { quitarItem(itemSeleccionado); setItemSeleccionado(null); } };
+  const pedirCantidad = () => { if (itemSeleccionado) setModalCantidad(true); };
+  const esperar = () => (ticket.length ? ponerEnEspera() : setModalEspera(true));
 
   // ── Totales (lógica pura testeada en posUtils) ─
-  const { total, totalQty, totalPagado, pendiente, cambio, importeOk } = calcularCobro(ticket, pagos);
+  const { total, totalQty, pendiente, cambio, importeOk } = calcularCobro(ticket, pagos);
+
+  const abrirCobro = () => {
+    if (!ticket.length) return;
+    setErrorCobro('');
+    setPagos(pagarTodoCon('Efectivo', total));
+    setModalCobrar(true);
+  };
+
+  const hayModal = modalCobrar || modalEspera || modalCantidad || recibiendo;
+  const teclas = useRef({});
+  teclas.current = hayModal ? {} : { F2: () => document.getElementById('pos-busqueda')?.focus(), F4: pedirCantidad, F6: quitarSeleccionado, F8: esperar, F9: () => setRecibiendo(true), F10: abrirCobro };
+  useEffect(() => {
+    const alTeclear = (e) => {
+      const accion = teclas.current[e.key];
+      if (!accion) return;
+      e.preventDefault();
+      if (!e.repeat) accion();
+    };
+    window.addEventListener('keydown', alTeclear);
+    return () => window.removeEventListener('keydown', alTeclear);
+  }, []);
 
   // ── Item seleccionado (una sola búsqueda) ──────
   const itemSeleccionadoData = useMemo(
@@ -293,7 +327,7 @@ function PuntoDeVenta() {
           if (!stockItem) {
             continue
           }
-          await db.stock.update(item.item_code, { qty: stockItem.qty - item.qty });
+          await db.stock.update(item.item_code, { qty: stockItem.qty - item.qty * (item.factor || 1) });
         }
       });
 
@@ -329,19 +363,34 @@ function PuntoDeVenta() {
           <button type="button" onClick={reintentarVentasError}>Reintentar</button>
         </div>
       )}
+      <div className="pos-pantalla">
+      <POSCodigo
+        busqueda={busqueda}
+        setBusqueda={setBusqueda}
+        onCodigo={agregarCodigo}
+        enfocar={hayModal}
+        haySeleccion={!!itemSeleccionadoData}
+        hayTicket={ticket.length > 0}
+        numEspera={enEspera.length}
+        onCantidad={pedirCantidad}
+        onQuitar={quitarSeleccionado}
+        onLimpiar={limpiarTicket}
+        onEspera={esperar}
+        onRecibir={() => setRecibiendo(true)}
+        numRecibir={porContar(porRecibir)}
+      />
       <div className="pos-view">
         <POSCatalogo
           productosFiltrados={productosFiltrados}
           todosProductos={todosProductos}
           departamentos={departamentos}
-          busqueda={busqueda}
-          setBusqueda={setBusqueda}
           departamento={departamento}
           setDepartamento={setDepartamento}
           loadingProds={loadingProds}
           cargarProductos={cargarProductos}
           agregarProducto={agregarProducto}
           stockMap={stockMap}
+          codigoElegido={elegido?.item_code}
         />
         <POSTicket
           ticket={ticket}
@@ -352,14 +401,11 @@ function PuntoDeVenta() {
           cambiarCantidad={cambiarCantidad}
           setCantidadDirecta={setCantidadDirecta}
           quitarItem={quitarItem}
-          onCobrar={() => { setErrorCobro(''); setModalCobrar(true); }}
+          onCobrar={abrirCobro}
           itemSeleccionado={itemSeleccionado}
           setItemSeleccionado={setItemSeleccionado}
-          onEspera={() => ticket.length ? ponerEnEspera() : setModalEspera(true)}
-          onCantidad={() => itemSeleccionado && setModalCantidad(true)}
-          onRemover={removerItem}
-          numEspera={enEspera.length}
         />
+      </div>
       </div>
 
       {modalCobrar && (
@@ -368,7 +414,6 @@ function PuntoDeVenta() {
           cliente={cliente}
           pagos={pagos}
           setPagos={setPagos}
-          totalPagado={totalPagado}
           pendiente={pendiente}
           cambio={cambio}
           importeOk={importeOk}
@@ -394,6 +439,18 @@ function PuntoDeVenta() {
           qtyActual={itemSeleccionadoData.qty}
           onConfirmar={confirmarCantidad}
           onCerrar={() => setModalCantidad(false)}
+        />
+      )}
+
+      {recibiendo && (
+        <RecibirPan
+          datos={porRecibir}
+          errorLectura={errorRecibir}
+          releer={releerRecibir}
+          poner={ponerRecibido}
+          onCerrar={() => setRecibiendo(false)}
+          // ventas pendientes ANTES de releer existencia: si no, resucita pan ya vendido
+          onRecibido={aviso => { showToast(aviso); drainOutbox().then(() => seedStock()).finally(refrescarErrores); }}
         />
       )}
 

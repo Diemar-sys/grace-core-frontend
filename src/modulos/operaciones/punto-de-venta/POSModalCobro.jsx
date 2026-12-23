@@ -1,17 +1,22 @@
-import { fmt, horaActual } from '../../../compartido/components/pos/posUtils';
+import { useEffect, useRef, useState } from 'react';
+import { Banknote, CreditCard, Landmark } from 'lucide-react';
+import { fmt, pasarSaldo, teclearPago, todoCon } from '../../../compartido/components/pos/posUtils';
+import './POSModalCobro.css';
 
 const METODOS = [
-  { key: 'Efectivo',      icon: '💵', label: 'Efectivo' },
-  { key: 'Tarjeta',       icon: '💳', label: 'Tarjeta' },
-  { key: 'Transferencia', icon: '🏦', label: 'Transferencia' },
+  { key: 'Efectivo', Icono: Banknote },
+  { key: 'Tarjeta', Icono: CreditCard },
+  { key: 'Transferencia', Icono: Landmark },
 ];
+const BILLETES = [50, 100, 200, 500, 1000];
 
+/** Abre con todo en efectivo y seleccionado (como SICAR): Enter = pago exacto; teclear 200 = calcula el cambio.
+ *  Clic en otra forma = el saldo se pasa ahí. 🔴 Con clic y no al recibir foco: un Tab de paso no mueve dinero. */
 function POSModalCobro({
   total,
   cliente,
   pagos,
   setPagos,
-  totalPagado,
   pendiente,
   cambio,
   importeOk,
@@ -20,99 +25,79 @@ function POSModalCobro({
   onConfirmar,
   onCancelar,
 }) {
-  const handlePago = (key, value) => {
-    // Solo números y un punto decimal
-    if (value !== '' && !/^\d*\.?\d*$/.test(value)) return;
-    setPagos(prev => ({ ...prev, [key]: value }));
-  };
+  const [destino, setDestino] = useState({ saldo: 'Efectivo', antes: null });
+  const efectivo = useRef(null);
+  useEffect(() => { efectivo.current?.focus(); efectivo.current?.select(); }, []);
 
-  // Al hacer foco: si el valor es '0' o vacío, limpiar para facilitar escritura
-  const handleFocus = (e) => {
-    if (parseFloat(e.target.value) === 0 || e.target.value === '') {
-      e.target.select();
-    }
+  const aplicar = ({ pagos: nuevos, ...resto }) => { setPagos(nuevos); setDestino(resto); };
+  const teclear = (key, value) => {
+    if (/^\d*\.?\d{0,2}$/.test(value)) aplicar(teclearPago({ pagos, ...destino }, key, value, total));
+  };
+  const elegirCasilla = (key, input) => {
+    aplicar(pasarSaldo({ pagos, ...destino }, key, total));
+    requestAnimationFrame(() => input.select());   // teclear reemplaza el saldo copiado
   };
 
   return (
     <div
       id="pos-modal-cobrar"
       className="pos-modal-overlay"
-      onClick={e => { if (e.target === e.currentTarget) onCancelar(); }}
+      onClick={e => { if (e.target === e.currentTarget && !loadingCobro) onCancelar(); }}
+      onKeyDown={e => { if (e.key === 'Escape' && !loadingCobro) onCancelar(); }}
     >
-      <div className="pos-cobrar-modal pos-cobrar-modal--multi">
-        {/* ── Header ───────────────────────────── */}
-        <div className="pos-modal-header">
-          <h3>💰 Cobro de Venta</h3>
-          <div className="pos-modal-total">{fmt(total)}</div>
-          <div style={{ fontSize: 13, color: '#fde68a', marginTop: 2 }}>
-            {horaActual()} · {cliente}
-          </div>
-        </div>
+      <form className="cobro" role="dialog" aria-modal="true" aria-label="Cobrar venta"
+        onSubmit={e => { e.preventDefault(); if (importeOk && !loadingCobro) onConfirmar(); }}>
+        <header className="cobro-total">
+          <span>Total a pagar</span>
+          <strong>{fmt(total)}</strong>
+          <span>{cliente}</span>
+        </header>
 
-        <div className="pos-modal-body">
-          {/* ── Inputs por método ────────────────── */}
-          <div className="pos-multi-pago-grid">
-            {METODOS.map(({ key, icon, label }) => (
-              <div key={key} className="pos-multi-pago-col">
-                <div className="pos-multi-pago-icon">{icon}</div>
-                <label className="pos-multi-pago-label">{label}</label>
-                <input
-                  id={`pago-${key.toLowerCase()}`}
-                  className="pos-multi-pago-input"
-                  type="text"
-                  inputMode="decimal"
-                  placeholder="0.00"
-                  value={pagos[key]}
-                  onChange={e => handlePago(key, e.target.value)}
-                  onFocus={handleFocus}
-                />
-              </div>
-            ))}
-          </div>
-
-          {/* ── Resumen ──────────────────────────── */}
-          <div className="pos-multi-resumen">
-            <div className="pos-multi-resumen-row">
-              <span>Total pagado</span>
-              <span>{fmt(totalPagado)}</span>
+        <div className="cobro-metodos">
+          {METODOS.map(({ key, Icono }) => (
+            <div key={key} className={`cobro-metodo${parseFloat(pagos[key]) > 0 ? ' cobro-metodo--activo' : ''}`}>
+              <button type="button" onClick={() => aplicar(todoCon(key, total))} title={`Todo con ${key.toLowerCase()}`}>
+                <Icono size={30} strokeWidth={1.7} aria-hidden="true" />{key}
+              </button>
+              <input
+                id={`pago-${key.toLowerCase()}`}
+                ref={key === 'Efectivo' ? efectivo : null}
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                aria-label={`Pago con ${key.toLowerCase()}`}
+                placeholder="0.00"
+                value={pagos[key]}
+                onChange={e => teclear(key, e.target.value)}
+                onFocus={e => e.target.select()}
+                onClick={e => elegirCasilla(key, e.currentTarget)}
+              />
             </div>
-            <div className={`pos-multi-resumen-row ${pendiente > 0 ? 'pos-pendiente-warn' : 'pos-pendiente-ok'}`}>
-              <span>Pendiente</span>
-              <span>{pendiente > 0 ? `−${fmt(pendiente)}` : '✓ Cubierto'}</span>
-            </div>
-            {cambio > 0 && (
-              <div className="pos-multi-resumen-row pos-cambio-highlight">
-                <span>💰 Cambio a entregar</span>
-                <span>{fmt(cambio)}</span>
-              </div>
-            )}
-          </div>
-
-          {errorCobro && (
-            <div className="pos-modal-error">⚠️ {errorCobro}</div>
-          )}
+          ))}
         </div>
 
-        {/* ── Footer ───────────────────────────── */}
-        <div className="pos-modal-footer">
-          <button
-            id="pos-modal-cancelar"
-            className="pos-modal-cancel"
-            onClick={onCancelar}
-            disabled={loadingCobro}
-          >
-            Cancelar
-          </button>
-          <button
-            id="pos-modal-confirmar"
-            className="pos-modal-confirm"
-            onClick={onConfirmar}
-            disabled={loadingCobro || !importeOk}
-          >
-            {loadingCobro ? 'Registrando...' : '✔ Confirmar Venta'}
-          </button>
+        <p className="cobro-ayuda">Toca una forma para pasarle el saldo. Para combinar, teclea una parte: el resto se acomoda solo.</p>
+
+        <div className="cobro-billetes" aria-label="Billete recibido">
+          {BILLETES.filter(n => n >= total).map(n => (
+            <button key={n} type="button" onClick={() => teclear('Efectivo', String(n))}>${n}</button>
+          ))}
         </div>
-      </div>
+
+        <div className={`cobro-cambio${pendiente > 0 ? ' cobro-cambio--falta' : ''}`} aria-live="polite">
+          <span>{pendiente > 0 ? 'Falta' : 'Cambio'}</span>
+          <strong>{fmt(pendiente > 0 ? pendiente : cambio)}</strong>
+        </div>
+
+        {errorCobro && <div className="pos-modal-error" role="alert">{errorCobro}</div>}
+
+        <footer className="cobro-pie">
+          <button id="pos-modal-cancelar" type="button" onClick={onCancelar} disabled={loadingCobro}>Cancelar <kbd>Esc</kbd></button>
+          <button id="pos-modal-confirmar" type="submit" className="cobro-aceptar" disabled={loadingCobro || !importeOk}>
+            {loadingCobro ? 'Registrando…' : <>Cobrar <kbd>Enter</kbd></>}
+          </button>
+        </footer>
+      </form>
     </div>
   );
 }
