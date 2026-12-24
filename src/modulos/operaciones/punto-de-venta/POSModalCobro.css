@@ -14,7 +14,7 @@
 .cobro-ayuda { margin: -8px 0 0; text-align: center; font-size: 13px; color: var(--color-text-muted); }
 .cobro-billetes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .cobro-billetes:empty { display: none; }
-.cobro-billetes button { min-height: 40px; padding: 0 18px; border: 0; border-radius: var(--radius-pill); background: var(--color-surface-sunk); font: 600 15px var(--font-body); color: var(--color-text); cursor: pointer; }
+.cobro-billetes button { min-height: 48px; padding: 0 22px; border: 0; border-radius: var(--radius-pill); background: var(--color-surface-sunk); font: 600 15px var(--font-body); color: var(--color-text); cursor: pointer; }
 .cobro-billetes button:hover { background: var(--color-brand-hover); }
 .cobro-cambio { display: flex; align-items: baseline; justify-content: space-between; padding: 14px 22px; border-radius: 18px; background: #dcfce7; color: #166534; font-size: 17px; font-weight: 600; }
 .cobro-cambio strong { font: 700 42px/1 var(--font-display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }

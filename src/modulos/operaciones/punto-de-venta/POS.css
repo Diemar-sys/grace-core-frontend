@@ -2,7 +2,7 @@
 
 /* ══ VENTAS RECHAZADAS (outbox estado=error) ═════════ */
 /* Banda de alerta arriba del POS: una venta cobrada que el server rechazó
-   NO puede quedar invisible — es dinero que no llegó a ERPNext. */
+   NO puede quedar invisible — es dinero que no llegó al sistema. */
 .pos-outbox-error {
   display: flex;
   align-items: center;
@@ -27,11 +27,12 @@
   min-height: 40px; /* táctil */
 }
 .pos-outbox-error button:active { background: #b91c1c; }
+.pos-rechazo-motivo { font-size: 14px; color: #991b1b; }
 
 /* ══ LAYOUT PRINCIPAL ════════════════════════════════ */
-/* Productos a la izquierda; ticket y total a la derecha, más ancho. */
+/* Productos a la izquierda; ticket y total a la derecha: 60 %, manda el ticket (como SICAR). */
 .pos-pantalla { display: flex; flex-direction: column; gap: 14px; flex: 1; min-height: 0; }
-.pos-view { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); grid-template-rows: minmax(0, 1fr); gap: 16px; flex: 1; min-height: 0; }
+.pos-view { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-rows: minmax(0, 1fr); gap: 16px; flex: 1; min-height: 0; }
 
 @media (max-width: 1000px) {
   .pos-view { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(220px, 1fr) minmax(300px, 1.3fr); }

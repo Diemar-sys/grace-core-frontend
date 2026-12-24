@@ -2,8 +2,12 @@ import { describe, it, expect, vi } from 'vitest';
 import { seedCatalogo, seedStock, drainOutbox } from './sync';
 
 const fakeDb = () => ({
-  catalogo: { bulkPut: vi.fn().mockResolvedValue() },
-  stock:    { bulkPut: vi.fn().mockResolvedValue() },
+  catalogo: {
+    bulkPut: vi.fn().mockResolvedValue(), borrados: [],
+    guardados: [{ item_code: 'PAN' }, { item_code: 'RETIRADO' }],
+    filter(f) { return { delete: async () => { this.borrados = this.guardados.filter(f).map(p => p.item_code); } }; },
+  },
+  stock:    { bulkPut: vi.fn().mockResolvedValue(), toCollection: () => ({ primaryKeys: async () => ['PAN', 'ACABADO'] }) },
 });
 
 describe('sync — seedCatalogo (DI, sin red/IndexedDB)', () => {
@@ -13,6 +17,13 @@ describe('sync — seedCatalogo (DI, sin red/IndexedDB)', () => {
     const ok = await seedCatalogo({ posService, db });
     expect(ok).toBe(true);
     expect(db.catalogo.bulkPut).toHaveBeenCalledWith([{ item_code: 'PAN' }]);
+    expect(db.catalogo.borrados).toEqual(['RETIRADO']);   // lo que ya no se vende sale del POS
+  });
+
+  it('🔴 sin red llega vacío: NO borra el catálogo guardado', async () => {
+    const db = fakeDb();
+    expect(await seedCatalogo({ posService: { buscarProductos: vi.fn().mockResolvedValue([]) }, db })).toBe(false);
+    expect(db.catalogo.borrados).toEqual([]);
   });
 
   it('falla controlado (false) si el servicio revienta — no propaga', async () => {
@@ -33,7 +44,7 @@ describe('sync — seedStock (DI)', () => {
     };
     const ok = await seedStock({ posService, stockService, db });
     expect(ok).toBe(true);
-    expect(db.stock.bulkPut).toHaveBeenCalledWith([{ item_code: 'PAN', qty: 12 }]);
+    expect(db.stock.bulkPut).toHaveBeenCalledWith([{ item_code: 'PAN', qty: 12 }, { item_code: 'ACABADO', qty: 0 }]);   // ya no viene = se acabó
   });
 
   it('sin almacén → false, no consulta stock', async () => {
@@ -58,7 +69,7 @@ const fakeDbOutbox = (pendientes) => ({
     delete: vi.fn().mockResolvedValue(),
     update: vi.fn().mockResolvedValue(),
   },
-  stock: { bulkPut: vi.fn().mockResolvedValue() },
+  stock: { bulkPut: vi.fn().mockResolvedValue(), toCollection: () => ({ primaryKeys: async () => [] }) },
 });
 
 // posService que además satisface el seedStock del pull post-drain
@@ -78,7 +89,7 @@ describe('sync — drainOutbox (DI)', () => {
     expect(db.outbox.delete).toHaveBeenCalledWith('a');
     expect(db.outbox.delete).toHaveBeenCalledWith('b');
     // pull DESPUÉS de push: stock autoritativo releído
-    expect(stockService.getStockPorAlmacen).toHaveBeenCalled();
+    expect(stockService.getStockPorAlmacen).toHaveBeenCalledWith(expect.anything(), true);   // con negativos
   });
 
   it('duplicada=true (el server ya la tenía) cuenta como éxito → sale del outbox', async () => {

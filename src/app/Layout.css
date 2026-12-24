@@ -64,4 +64,6 @@
 .version-banner button:hover { background: #92400e; }
 
 /* En papel no existe: no es parte del reporte que se está imprimiendo. */
+.panel-menu-link { text-decoration: none; }
+
 @media print { .version-banner { display: none; } }

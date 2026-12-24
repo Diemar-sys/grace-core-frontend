@@ -5,6 +5,37 @@ import { cantidad } from '../../../compartido/utils/formato';
 import PanDibujo from './PanDibujo';
 import './POSCatalogo.css';
 
+const QUEDA_POCO = 10;   // de aquí para abajo, en naranja
+
+/** Memorizada: al marcar un pan cambia SU existencia y solo se repinta esa tarjeta. */
+const Tarjeta = React.memo(function Tarjeta({ prod, qty, elegido, agregarProducto }) {
+  const agotado = qty !== undefined && qty <= 0;
+  return (
+    <button
+      id={`prod-${prod.item_code}`}
+      type="button"
+      className={`pos-product-card${agotado ? ' pos-product-card--agotado' : ''}${elegido ? ' pos-product-card--elegido' : ''}`}
+      onClick={() => agregarProducto(prod)}
+      style={{ '--depto': deptColor(prod.custom_departamento || '') }}
+    >
+      <PanDibujo nombre={prod.item_name} departamento={prod.custom_departamento} />
+      <span className="pos-card-name">{prod.item_name}</span>
+      <span className="pos-card-code">
+        {prod.item_code}
+        {elegido && <kbd>Enter</kbd>}
+      </span>
+      <span className="pos-card-pie">
+        <span className="pos-card-price">{fmt(prod.custom_precio_de_venta)}</span>
+        {qty !== undefined && (
+          <span className={`pos-card-stock${agotado ? ' pos-card-stock--agotado' : qty <= QUEDA_POCO ? ' pos-card-stock--poco' : ''}`}>
+            {qty < 0 ? `Faltan ${cantidad(-qty)} por registrar` : agotado ? 'Agotado' : `Quedan ${cantidad(qty)}`}
+          </span>
+        )}
+      </span>
+    </button>
+  );
+});
+
 function POSCatalogo({
   productosFiltrados,
   todosProductos,
@@ -52,35 +83,10 @@ function POSCatalogo({
                 : 'Ningún producto coincide.'}
           </p>
         ) : (
-          productosFiltrados.map(prod => {
-            const qty = stockMap?.get(prod.item_code);
-            const agotado = qty !== undefined && qty <= 0;
-            return (
-              <button
-                key={prod.item_code}
-                id={`prod-${prod.item_code}`}
-                type="button"
-                className={`pos-product-card${agotado ? ' pos-product-card--agotado' : ''}${codigoElegido === prod.item_code ? ' pos-product-card--elegido' : ''}`}
-                onClick={() => agregarProducto(prod)}
-                style={{ '--depto': deptColor(prod.custom_departamento || '') }}
-              >
-                <PanDibujo nombre={prod.item_name} departamento={prod.custom_departamento} />
-                <span className="pos-card-name">{prod.item_name}</span>
-                <span className="pos-card-code">
-                  {prod.item_code}
-                  {codigoElegido === prod.item_code && <kbd>Enter</kbd>}
-                </span>
-                <span className="pos-card-pie">
-                  <span className="pos-card-price">{fmt(prod.custom_precio_de_venta)}</span>
-                  {qty !== undefined && (
-                    <span className={`pos-card-stock${agotado ? ' pos-card-stock--agotado' : ''}`}>
-                      {agotado ? 'Agotado' : `Hay ${cantidad(qty)}`}
-                    </span>
-                  )}
-                </span>
-              </button>
-            );
-          })
+          productosFiltrados.map(prod => (
+            <Tarjeta key={prod.item_code} prod={prod} qty={stockMap?.get(prod.item_code)}
+              elegido={codigoElegido === prod.item_code} agregarProducto={agregarProducto} />
+          ))
         )}
       </div>
     </section>

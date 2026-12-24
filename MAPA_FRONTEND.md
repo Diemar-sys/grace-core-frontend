@@ -1,6 +1,6 @@
 # MAPA DEL FRONTEND — `bake-data-frontend`
 
-> Qué es cada archivo y dónde vive lo delicado. Actualizado 2026-12-23.
+> Qué es cada archivo y dónde vive lo delicado. Actualizado 2026-12-24.
 > Se pone al día al CERRAR EL DÍA, antes de generar el `commit_*.sh` (va en el mismo commit que el código).
 > La historia (fechas, mutantes, incidentes) vive en las bitácoras y en `git log`, no aquí.
 
@@ -60,7 +60,7 @@ Raíz de `src/`: `main.jsx` (monta `<App/>` en `FrappeProvider`, `enableSocket=f
 | `ErrorBoundary.jsx` | Boundary global: atrapa el error de render y ofrece recargar. |
 | `iconosModulos.jsx` | SVG de los tiles del Panel. |
 | `Layout.css` | Estilos de esta pantalla. |
-| `Layout.jsx` | Shell: topbar con reloj, menú por rol (`getRoleConfig`), salir (siempre navega a `/login`) y aviso «hay versión nueva». |
+| `Layout.jsx` | Shell: topbar con reloj, menú por rol (`getRoleConfig`), salir (siempre navega a `/login`) y aviso «hay versión nueva». `sinMenu` = POS sin barra de menú. |
 | `modulos.jsx` | Tiles del Panel: módulo, ruta, icono (operación, consultas, reportes, config). |
 | `PildoraMantenimiento.tsx` | Cuenta regresiva del aviso junto al reloj de la barra. |
 | `ProtectedRoute.jsx` | Guard de rutas: sin sesión → `/login`, ruta fuera del rol → su inicio. Precarga `appConfig` y `sucursalesConfig` (dependencia = email, no el objeto `user`). |
@@ -306,7 +306,7 @@ Tests: `charolas.test.ts`, `gruposDestino.test.ts`, `Pedido.fecha.test.tsx`, `pe
 | `POS.css` | Estilos de esta pantalla. |
 | `POS.jsx` | Punto de venta offline-first; todo por Dexie/`compartido/db/sync`. |
 | `POSCatalogo.css` | Estilos de esta pantalla. |
-| `POSCatalogo.jsx` | Catálogo del POS (lee Dexie). |
+| `POSCatalogo.jsx` | Catálogo del POS (lee Dexie). La existencia que enseña ya trae restado el ticket y lo que está en espera (`disponible` en `POS.jsx`). |
 | `POSModalCantidad.jsx` | Modal de cantidad. |
 | `POSModalCobro.jsx` | Modal de cobro (la venta va al outbox). |
 | `POSModalEspera.jsx` | Ventas en espera. |
@@ -317,10 +317,11 @@ Tests: `charolas.test.ts`, `gruposDestino.test.ts`, `Pedido.fecha.test.tsx`, `pe
 | `PanDibujo.tsx` | Dibujos SVG del pan por nombre (`dibujoDe`). |
 | `RecibirPan.tsx` · `RecibirPan.css` | «Recibir pan» (F9): la tienda ve lo mandado y escribe lo CONTADO, que es su existencia. 🔴 El uuid no cambia hasta que el servidor conteste: reintentar no suma doble. |
 | `FilaRecibir.tsx` | Un pan de la lista, con memo (props sueltas). |
+| `VentasRechazadas.tsx` | Ventas cobradas que el servidor rechazó: cuándo, cuánto y motivo; volver a enviar. 🔴 No se borran desde aquí. |
 | `usePorRecibir.ts` | Lo mandado hoy EN VIVO (`pan_enviado` por socket + respaldo cada minuto). |
 | `recepcion.ts` | Puro: faltan / completo / de más, y lo que se manda. |
 
-Tests: `POS.codigoCobro.test.tsx`, `RecibirPan.test.tsx`.
+Tests: `POS.codigoCobro.test.tsx`, `POS.pantalla.test.tsx`, `RecibirPan.test.tsx`.
 
 ### `modulos/operaciones/venta-b2b/`
 
@@ -515,11 +516,11 @@ Tests: `useAutoUppercase.test.jsx`, `useConexion.test.jsx`, `useInsumoForm.codig
 | `frappeProduccion.ts` | BOM, costeo, entrada de pan, `entradoHoy`. |
 | `frappePurchase.ts` | Compras: confirmar/cancelar, consolidar, revertir pagado (con contraseña), reporte fiscal (`reportes_api.reporte_compras_mensual`, lo suma la base), `getKilosComprados`, escáner (`esCodigoDeBarras`, `buscarPorCodigo`, `ligarCodigo`). |
 | `frappeSales.ts` | Venta B2B, CxC, cobros. 🔴 Factura de la Hoja: el factor de impuesto sale de `custom_impuesto` del Item (`renglonDeFactura`), no de la plantilla. |
-| `frappeStock.ts` | Movimientos: entradas, salidas, mermas, ajustes, regalos, traspasos, conteo. |
+| `frappeStock.ts` | Movimientos: entradas, salidas, mermas, ajustes, regalos, traspasos, conteo. 🔴 Listas largas de códigos van por POST: la URL topa en 4,094 caracteres (400). |
 | `printService.ts` | Cliente del print-server (`/print/...`): tickets de venta, corte, traspaso, B2B, Hoja, nómina, egreso. Cada ticket pregunta Arriba/Abajo (`rutaTermica`). |
 | `sucursalesConfig.ts` | Sucursales internas/extendidas del servidor, caché + pub/sub. 🔴 Sin destinos hardcodeados (fallback vacío). |
 
-Tests: `frappeAuth.recuperar.test.ts`, `frappeInventory.presentaciones.test.ts`, `frappePedido.test.ts`, `frappePurchase.buscar.test.js`, `frappeSales.buscar.test.js`, `frappeSales.cxc.test.js`, `frappeSales.facturaItems.test.ts`, `frappeSales.totales.test.js`, `frappeStock.envio.test.js`.
+Tests: `frappeAuth.recuperar.test.ts`, `frappeInventory.presentaciones.test.ts`, `frappePedido.test.ts`, `frappePurchase.buscar.test.js`, `frappeSales.buscar.test.js`, `frappeSales.cxc.test.js`, `frappeSales.facturaItems.test.ts`, `frappeSales.totales.test.js`, `frappeStock.envio.test.js`, `frappeStock.existencia.test.ts`.
 
 ### `compartido/styles/`
 

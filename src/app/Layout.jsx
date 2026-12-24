@@ -1,6 +1,6 @@
 // src/components/Layout.jsx
 import { useLocation, useNavigate, useSearchParams, Link } from "react-router-dom";
-import { User, LogOut, RefreshCw } from "lucide-react";
+import { LayoutGrid, User, LogOut, RefreshCw } from "lucide-react";
 import { auth } from "../compartido/services/frappeAuth";
 import { getRoleConfig, modulosConsulta } from "./roles";
 import { TENANT } from "../compartido/config/tenant";
@@ -34,10 +34,11 @@ function BannerVersion() {
  * y la barra de navegación lateral/superior (Menubar) según los permisos.
  *
  * @param {Object} props - Propiedades del componente.
+ * @param {boolean} [props.sinMenu] - El POS esconde la barra de menú; quien tiene Panel sale por el botón «Menú».
  * @param {React.ReactNode} props.children - El contenido específico de la página activa.
  * @returns {JSX.Element} Estructura base de la aplicación.
  */
-function Layout({ children }) {
+function Layout({ children, sinMenu = false }) {
   const location = useLocation();
   const navigate = useNavigate();
   const user = auth.getUser();
@@ -103,6 +104,9 @@ function Layout({ children }) {
               </span>
             )}
           </div>
+          {sinMenu && mostrarMenubar && (
+            <Link to="/panel?seccion=operaciones" className="panel-logout-btn panel-menu-link"><LayoutGrid size={16} /> Menú</Link>
+          )}
           <button className="panel-logout-btn" onClick={handleLogout} data-sale>
             <LogOut size={16} /> Salir
           </button>
@@ -110,7 +114,7 @@ function Layout({ children }) {
       </header>
 
       {/* BARRA DE MENÚ */}
-      {mostrarMenubar && (
+      {mostrarMenubar && !sinMenu && (
         <nav className="layout-menubar">
           <Link
             to="/panel?seccion=operaciones"

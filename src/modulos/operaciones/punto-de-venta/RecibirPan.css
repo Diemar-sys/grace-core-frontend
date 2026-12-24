@@ -34,7 +34,7 @@
 .recibir-viajes h3 { font: 700 14px var(--font-display); }
 .recibir-viajes div { display: flex; align-items: center; gap: 14px; }
 .recibir-viajes div span { flex: 1; }
-.recibir-viajes button { padding: 5px 14px; border: 0; border-radius: var(--radius-pill); background: #fee2e2; color: #991b1b; font: 600 13px var(--font-body); cursor: pointer; }
+.recibir-viajes button { min-height: 44px; padding: 0 16px; border: 0; border-radius: var(--radius-pill); background: #fee2e2; color: #991b1b; font: 600 13px var(--font-body); cursor: pointer; }
 .recibir-pie { display: grid; grid-template-columns: 1fr 2fr; gap: 12px; }
 .recibir-pie button { min-height: 56px; border: 0; border-radius: 17px; background: var(--color-surface-sunk); font: 600 17px var(--font-body); color: var(--color-text); cursor: pointer; }
 .recibir-pie .recibir-guardar { background: #16a34a; color: #fff; font: 700 20px var(--font-display); }

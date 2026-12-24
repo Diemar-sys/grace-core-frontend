@@ -174,12 +174,13 @@ class FrappeStockService extends FrappeBase {
    * Obtiene el Stock completo de un almacén en base al Bin DocType de Frappe.
    * Cruza la información con la tabla Item para devolver detalles amigables (nombre, UoM).
    * @param warehouse - ID del almacén en Frappe.
+   * @param conNegativos - La caja también lee lo que vendió sin haberlo recibido (24-dic).
    * @returns Lista de existencias con metadata detallada.
    */
-  async getStockPorAlmacen(warehouse: string): Promise<any[]> {
+  async getStockPorAlmacen(warehouse: string, conNegativos = false): Promise<any[]> {
     const binParams = new URLSearchParams({
       fields: JSON.stringify(["item_code", "warehouse", "actual_qty", "reserved_qty", "projected_qty"]),
-      filters: JSON.stringify([["warehouse", "=", warehouse], ["actual_qty", ">", 0]]),
+      filters: JSON.stringify([["warehouse", "=", warehouse], ["actual_qty", conNegativos ? "!=" : ">", 0]]),
       limit_page_length: '1000',
     });
     const binData = await this._fetch(`/api/resource/Bin?${binParams}`);
@@ -187,14 +188,20 @@ class FrappeStockService extends FrappeBase {
     if (!bins.length) return [];
 
     const itemCodes = bins.map((b: any) => b.item_code);
-    const itemParams = new URLSearchParams({
-      fields: JSON.stringify(["item_code", "item_name", "item_group", "stock_uom", "custom_código_interno"]),
-      filters: JSON.stringify([["item_code", "in", itemCodes], ["disabled", "=", 0]]),
-      limit_page_length: '1000',
+    // 🔴 POST: con ~200 códigos en la URL se pasa de 4,094 caracteres y el servidor contesta 400 (existencia congelada)
+    const itemData = await this._fetch('/api/method/frappe.client.get_list', {
+      method: 'POST',
+      body: JSON.stringify({
+        doctype: 'Item',
+        fields: ["item_code", "item_name", "item_group", "stock_uom", "custom_código_interno"],
+        filters: [["item_code", "in", itemCodes], ["disabled", "=", 0]],
+        limit_page_length: 1000,
+      }),
     });
-    const itemData = await this._fetch(`/api/resource/Item?${itemParams}`);
+    // sin red a media lectura: tronar, no decir «no hay nada» (el POS pondría todo en 0)
+    if (!itemData) throw new Error('Sin conexión: no se pudo leer la existencia.');
     const itemMap: Record<string, any> = {};
-    (itemData.data || []).forEach((i: any) => { itemMap[i.item_code] = i; });
+    (itemData.message || []).forEach((i: any) => { itemMap[i.item_code] = i; });
 
     return bins
       .filter((b: any) => itemMap[b.item_code])

@@ -1,20 +1,21 @@
 /* Catálogo del POS: departamentos en píldora y productos compactos */
 .pos-catalogo { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .pos-deptos { display: flex; flex-wrap: wrap; gap: 5px; padding-bottom: var(--space-3); flex-shrink: 0; }
-.pos-depto { display: flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 11px; border: 0; border-radius: var(--radius-pill); cursor: pointer;
+.pos-depto { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px; border: 0; border-radius: var(--radius-pill); cursor: pointer;
   background: var(--color-surface); box-shadow: var(--shadow-bento); font: 600 12.5px var(--font-body); color: var(--color-text-muted); transition: background .15s, color .15s; }
 .pos-depto i { width: 9px; height: 9px; border-radius: 50%; }
 .pos-depto:hover { color: var(--color-text); }
 .pos-depto--activo, .pos-depto--activo:hover { background: var(--tv-carbon); color: #fff; }
 .pos-depto:focus-visible { outline: 3px solid var(--color-brand-light); }
 .pos-recargar { order: -1; }   /* al frente: al final caía solo en otro renglón */
-.pos-products-grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 10px;
+.pos-products-grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px;
+  grid-auto-rows: max-content;   /* 🔴 sin esto la fila se queda en 92px y corta el precio de los nombres largos */
   align-content: start; padding: 2px 6px 12px 2px; scrollbar-width: thin; }
 .pos-product-card { position: relative; display: flex; flex-direction: column; gap: 2px; min-height: 92px; padding: 11px 13px 11px 17px; overflow: hidden; text-align: left;
   border: 0; border-radius: 15px; background: var(--color-surface); box-shadow: var(--shadow-bento); font-family: var(--font-body); color: var(--color-text);
   cursor: pointer; user-select: none; transition: transform .15s ease, box-shadow .15s ease; }
 .pos-product-card::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 5px; background: var(--depto); }
-.pos-product-card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,.10); }
+@media (hover: hover) { .pos-product-card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,.10); } }   /* en touch se quedaba levantada la última tocada */
 .pos-product-card:active { transform: scale(.98); }
 .pos-product-card:focus-visible { outline: 3px solid var(--color-brand-light); }
 .pos-product-card--agotado { opacity: .6; }
@@ -25,11 +26,19 @@
 .pos-card-code kbd { padding: 1px 7px; border-radius: 6px; background: var(--color-brand); color: #fff; font: 600 11px var(--font-body); }
 .pos-card-name { font-size: 14px; font-weight: 700; line-height: 1.2; }
 .pos-card-code { font-size: 12px; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
-.pos-card-pie { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin-top: auto; }
+.pos-card-pie { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px; margin-top: auto; }
 .pos-card-price { font: 700 18px var(--font-display); color: var(--color-brand); }
 .pos-card-stock { font-size: 12px; color: var(--color-text-muted); white-space: nowrap; }
-.pos-card-stock--agotado { font-weight: 700; color: var(--color-danger); }
+.pos-card-stock--poco { padding: 2px 8px; border-radius: var(--radius-pill); background: #ffedd5; font-weight: 700; color: #9a3412; }
+.pos-card-stock--agotado { white-space: normal; font-weight: 700; color: var(--color-danger); }
 .pos-empty-products { grid-column: 1 / -1; margin: 0; padding: 48px 16px; text-align: center; font-size: 15px; color: var(--color-text-muted); }
+
+@media (max-width: 1450px) {
+  .pos-product-card { padding: 10px 10px 10px 15px; }
+  .pos-product-card .pan-dibujo { width: 30px; height: 30px; right: 8px; }
+  .pos-card-name, .pos-card-code { padding-right: 30px; }
+}
+@media (max-width: 1250px) { .pos-products-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } }
 
 /* La usa POSHistorial.jsx */
 .pos-historial-btn {

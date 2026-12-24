@@ -7,6 +7,7 @@ import POSModalCobro from './POSModalCobro';
 import POSModalEspera from './POSModalEspera';
 import POSModalCantidad from './POSModalCantidad';
 import RecibirPan from './RecibirPan';
+import VentasRechazadas from './VentasRechazadas';
 import { usePorRecibir } from './usePorRecibir';
 import { porContar } from './recepcion';
 import {
@@ -20,10 +21,20 @@ import './POS.css';
 import '../../../compartido/styles/pos/POSModals.css';
 import { db } from '../../../compartido/db/db';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { seedCatalogo, seedStock, drainOutbox, contarErrores, reintentarErrores } from '../../../compartido/db/sync';
+import { seedCatalogo, seedStock, drainOutbox, leerRechazadas, reintentarErrores } from '../../../compartido/db/sync';
 import { generateUUID } from '../../../compartido/db/uuid';
 import { DEFAULT_CUSTOMER } from '../../../compartido/config/constants';
 
+
+/** Pantalla touch: tocar un botón o un renglón NO se lleva el cursor del código. 🔴 Si se lo lleva, el siguiente escaneo
+ *  se pierde y el Enter del lector vuelve a presionar el último pan: se cobra de más. */
+function conservarCursor(e) {
+  if (!e.target.closest('button, tbody tr')) return;
+  e.preventDefault();
+  const campo = document.getElementById('pos-busqueda');
+  campo?.focus();
+  campo?.select();   // el código siguiente reemplaza lo que haya
+}
 
 function PuntoDeVenta() {
   // ── Catálogo ──────────────────────────────────
@@ -34,8 +45,9 @@ function PuntoDeVenta() {
   const stockMap = useMemo(
     // `factor`: el abarrote por Kg se guarda en kilos y se vende por bolsa → bolsas que hay
     () => {
-      const factor = new Map(todosProductos.map(p => [p.item_code, p.factor || 1]));
-      return new Map(stockRaw.map(s => [s.item_code, Math.floor(s.qty / (factor.get(s.item_code) || 1) + 1e-6)]));
+      if (!stockRaw.length) return new Map();   // aún no se lee: no decir «Agotado» de todo
+      const hay = new Map(stockRaw.map(s => [s.item_code, s.qty]));
+      return new Map(todosProductos.map(p => [p.item_code, Math.floor((hay.get(p.item_code) || 0) / (p.factor || 1) + 1e-6)]));
     },
     [stockRaw, todosProductos]
   );
@@ -64,6 +76,19 @@ function PuntoDeVenta() {
   // ── Espera ────────────────────────────────────
   const [enEspera, setEnEspera] = useState([]);
   const [modalEspera, setModalEspera] = useState(false);
+
+  // Lo que queda DESPUÉS de lo que ya está en el ticket y en espera: baja al ir marcando. Solo es pantalla;
+  // la existencia guardada baja una vez, al cobrar (`ventaGuardada`: ya bajó, falta imprimir → no restar otra vez).
+  const [ventaGuardada, setVentaGuardada] = useState(false);
+  const disponible = useMemo(() => {
+    const queda = new Map(stockMap);
+    for (const renglones of [ventaGuardada ? [] : ticket, ...enEspera.map(e => e.ticket)]) {
+      for (const i of renglones) if (queda.has(i.item_code)) queda.set(i.item_code, queda.get(i.item_code) - i.qty);
+    }
+    return queda;
+  }, [stockMap, ticket, enEspera, ventaGuardada]);
+  const disponibleAhora = useRef(disponible);   // para avisar sin recrear agregarProducto (repintaría las 277 tarjetas)
+  useEffect(() => { disponibleAhora.current = disponible; }, [disponible]);
 
   // ── Selección + cantidad ──────────────────────
   const [itemSeleccionado, setItemSeleccionado] = useState(null);
@@ -97,11 +122,12 @@ function PuntoDeVenta() {
   useEffect(() => { cargarProductos(); }, [cargarProductos]);
 
   // Ventas rechazadas por el server (outbox estado='error'): sin este contador
-  // una venta cobrada en mostrador podía morir invisible en la cola. El badge
-  // la hace visible y el botón la regresa a 'pendiente' para reintentar.
-  const [ventasError, setVentasError] = useState(0);
+  // una venta cobrada en mostrador podía morir invisible en la cola. La banda
+  // la hace visible; «Ver» dice el motivo y la regresa a 'pendiente' para reintentar.
+  const [rechazadas, setRechazadas] = useState([]);
+  const [viendoRechazadas, setViendoRechazadas] = useState(false);
   const refrescarErrores = useCallback(() => {
-    contarErrores().then(setVentasError).catch(() => {});
+    leerRechazadas().then(setRechazadas).catch(() => {});
   }, []);
 
   // Drain del outbox: al montar (por si quedaron ventas offline de una sesión
@@ -118,8 +144,10 @@ function PuntoDeVenta() {
   const reintentarVentasError = useCallback(async () => {
     await reintentarErrores();
     await drainOutbox();
-    refrescarErrores();
-  }, [refrescarErrores]);
+    const quedan = await leerRechazadas();
+    setRechazadas(quedan);
+    if (!quedan.length) setViendoRechazadas(false);
+  }, []);
 
   // ─────────────────────────────────────────────
   // FILTRADO EN CLIENTE
@@ -135,9 +163,9 @@ function PuntoDeVenta() {
   // TICKET — helpers
   // ─────────────────────────────────────────────
   const agregarProducto = useCallback((prod, piezas = 1) => {
-    const qty = stockMap.get(prod.item_code);
-    if (qty !== undefined && qty <= 0) {
-      showToast(`${prod.item_name}: el sistema no tiene existencia. Verifica que haya.`);
+    const queda = disponibleAhora.current.get(prod.item_code);
+    if (queda < piezas) {
+      showToast(`${prod.item_name}: ${queda > 0 ? `en el sistema solo quedan ${queda}` : 'el sistema no tiene existencia'}. Verifica que haya.`);
     }
     setTicket(prev => {
       const existing = prev.find(i => i.item_code === prod.item_code);
@@ -155,11 +183,11 @@ function PuntoDeVenta() {
         factor: prod.factor || 1,
       }];
     });
-    setItemSeleccionado(prod.item_code);   // lo último agregado es a lo que apuntan F4 y F6
+    setItemSeleccionado(prod.item_code);   // lo último agregado es a lo que apuntan F5 y F6
     // showToast va excluido a proposito: es useCallback(deps=[]), su identidad
     // nunca cambia. Meterlo recrearia agregarProducto en cada render sin motivo.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stockMap]);
+  }, []);
 
   const cambiarCantidad = useCallback((itemCode, delta) => {
     setTicket(prev =>
@@ -278,11 +306,13 @@ function PuntoDeVenta() {
     setModalCobrar(true);
   };
 
-  const hayModal = modalCobrar || modalEspera || modalCantidad || recibiendo;
+  const hayModal = modalCobrar || modalEspera || modalCantidad || recibiendo || viendoRechazadas;
   const teclas = useRef({});
-  teclas.current = hayModal ? {} : { F2: () => document.getElementById('pos-busqueda')?.focus(), F4: pedirCantidad, F6: quitarSeleccionado, F8: esperar, F9: () => setRecibiendo(true), F10: abrirCobro };
+  teclas.current = hayModal ? {} : { F2: () => document.getElementById('pos-busqueda')?.focus(), F5: pedirCantidad, F6: quitarSeleccionado, F8: esperar, F9: () => setRecibiendo(true), F10: abrirCobro };
   useEffect(() => {
     const alTeclear = (e) => {
+      // F5 es Cantidad (como en SICAR): nunca recarga, ni con una ventana abierta. Ctrl+F5 sí.
+      if (e.key === 'F5') { if (e.ctrlKey || e.metaKey) return; e.preventDefault(); }
       const accion = teclas.current[e.key];
       if (!accion) return;
       e.preventDefault();
@@ -331,6 +361,8 @@ function PuntoDeVenta() {
         }
       });
 
+      setVentaGuardada(true);
+
       // 3) Empujar a ERPNext en segundo plano; la UI no espera la red.
       //    Sin red el drain aborta solo y la venta queda 'pendiente' en outbox.
       drainOutbox().finally(refrescarErrores);
@@ -349,6 +381,7 @@ function PuntoDeVenta() {
       setErrorCobro(err.message || 'Error al guardar la venta');
     } finally {
       setLoadingCobro(false);
+      setVentaGuardada(false);
     }
   }, [ticket, importeOk, cliente, pagos, cambio, total, showToast, limpiarTicket, refrescarErrores]);
 
@@ -356,25 +389,23 @@ function PuntoDeVenta() {
   // RENDER
   // ─────────────────────────────────────────────
   return (
-    <Layout>
-      {ventasError > 0 && (
+    <Layout sinMenu>
+      {rechazadas.length > 0 && (
         <div className="pos-outbox-error" role="alert">
-          ⚠ {ventasError} venta{ventasError > 1 ? 's' : ''} rechazada{ventasError > 1 ? 's' : ''} por el servidor — no está{ventasError > 1 ? 'n' : ''} en ERPNext
-          <button type="button" onClick={reintentarVentasError}>Reintentar</button>
+          ⚠ {rechazadas.length === 1 ? '1 venta no se guardó' : `${rechazadas.length} ventas no se guardaron`} en el sistema
+          <button type="button" onClick={() => setViendoRechazadas(true)}>Ver</button>
         </div>
       )}
-      <div className="pos-pantalla">
+      <div className="pos-pantalla" onMouseDown={conservarCursor}>
       <POSCodigo
         busqueda={busqueda}
         setBusqueda={setBusqueda}
         onCodigo={agregarCodigo}
         enfocar={hayModal}
         haySeleccion={!!itemSeleccionadoData}
-        hayTicket={ticket.length > 0}
         numEspera={enEspera.length}
         onCantidad={pedirCantidad}
         onQuitar={quitarSeleccionado}
-        onLimpiar={limpiarTicket}
         onEspera={esperar}
         onRecibir={() => setRecibiendo(true)}
         numRecibir={porContar(porRecibir)}
@@ -389,19 +420,21 @@ function PuntoDeVenta() {
           loadingProds={loadingProds}
           cargarProductos={cargarProductos}
           agregarProducto={agregarProducto}
-          stockMap={stockMap}
+          stockMap={disponible}
           codigoElegido={elegido?.item_code}
         />
         <POSTicket
           ticket={ticket}
+          disponible={disponible}
           cliente={cliente}
           setCliente={setCliente}
           total={total}
           totalQty={totalQty}
           cambiarCantidad={cambiarCantidad}
-          setCantidadDirecta={setCantidadDirecta}
+          onCantidad={codigo => { setItemSeleccionado(codigo); setModalCantidad(true); }}
           quitarItem={quitarItem}
           onCobrar={abrirCobro}
+          onVaciar={limpiarTicket}
           itemSeleccionado={itemSeleccionado}
           setItemSeleccionado={setItemSeleccionado}
         />
@@ -440,6 +473,10 @@ function PuntoDeVenta() {
           onConfirmar={confirmarCantidad}
           onCerrar={() => setModalCantidad(false)}
         />
+      )}
+
+      {viendoRechazadas && (
+        <VentasRechazadas ventas={rechazadas} onReintentar={reintentarVentasError} onCerrar={() => setViendoRechazadas(false)} />
       )}
 
       {recibiendo && (

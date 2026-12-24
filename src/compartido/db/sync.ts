@@ -15,7 +15,7 @@ interface PosService {
 interface StockService {
   // frappeStock aún es .js (JSDoc devuelve Object[]); tipamos laxo aquí y
   // afinamos con cast al consumir. Se estrecha cuando frappeStock migre a TS.
-  getStockPorAlmacen(warehouse: string): Promise<unknown[]>;
+  getStockPorAlmacen(warehouse: string, conNegativos?: boolean): Promise<unknown[]>;
 }
 
 interface StockSourceRow {
@@ -42,7 +42,11 @@ function msg(error: unknown): string {
 async function seedCatalogo({ posService = defaultPos, db = defaultDb }: Deps = defaultDeps): Promise<boolean> {
     try {
         const items = await posService.buscarProductos();
+        if (!items.length) return false;   // sin red llega []: se queda lo guardado, el POS sigue vendiendo
         await db.catalogo.bulkPut(items);
+        // 🔴 Lo que ya no se vende se quita: si se queda, se cobra y el servidor rechaza la venta ya pagada.
+        const vigentes = new Set(items.map(i => i.item_code));
+        await db.catalogo.filter(p => !vigentes.has(p.item_code)).delete();
         return true;
     } catch (error) {
         logError('seedCatalogo', error);
@@ -56,12 +60,15 @@ async function seedStock({ posService = defaultPos, stockService = defaultStock,
     try {
         const warehouse = await posService.getWarehouse();
         if (!warehouse) return false;
-        const filas = await stockService.getStockPorAlmacen(warehouse) as StockSourceRow[];
+        const filas = await stockService.getStockPorAlmacen(warehouse, true) as StockSourceRow[];
         const stockFlaco = filas.map(r => ({
             item_code: r.item_code,
             qty: r.actual_qty,
         }));
-        await db.stock.bulkPut(stockFlaco);
+        // El servidor solo manda lo que tiene existencia: lo guardado que ya no viene se acabó.
+        const conExistencia = new Set(stockFlaco.map(s => s.item_code));
+        const acabados = (await db.stock.toCollection().primaryKeys()).filter(c => !conExistencia.has(c));
+        await db.stock.bulkPut([...stockFlaco, ...acabados.map(item_code => ({ item_code, qty: 0 }))]);
         return true;
     } catch (error) {
         logError('seedStock', error);
@@ -126,9 +133,9 @@ async function drainOutbox({ posService = defaultPos, stockService = defaultStoc
     }
 }
 
-/** Cuántas ventas quedaron rechazadas por el server (estado 'error'). */
-async function contarErrores({ db = defaultDb }: Deps = defaultDeps): Promise<number> {
-    return db.outbox.where('estado').equals('error').count();
+/** Ventas que el server rechazó (estado 'error'), de la más vieja a la más nueva, con su motivo. */
+async function leerRechazadas({ db = defaultDb }: Deps = defaultDeps): Promise<OutboxVenta[]> {
+    return db.outbox.where('estado').equals('error').sortBy('created_at');
 }
 
 /** Regresa las filas 'error' a 'pendiente' para que el próximo drain las
@@ -141,4 +148,4 @@ async function reintentarErrores({ db = defaultDb }: Deps = defaultDeps): Promis
     return filas.length;
 }
 
-export { seedCatalogo, seedStock, drainOutbox, contarErrores, reintentarErrores };
+export { seedCatalogo, seedStock, drainOutbox, leerRechazadas, reintentarErrores };
