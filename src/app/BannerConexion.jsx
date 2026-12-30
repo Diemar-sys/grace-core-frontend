@@ -16,8 +16,11 @@ import "./BannerConexion.css";
  *
  * 11-dic: el pedido en vivo y la Hoja se recuperan SOLOS al volver la red (reintentan lo pendiente y releen
  * por el socket), así que ahí «Recarga» sobra y confunde: el aviso verde no sale. El rojo de «sin conexión» sí.
+ * El POS igual, y su rojo dice otra cosa: la venta SÍ queda guardada en la caja y `drainOutbox` la sube al volver la red.
  */
-const SE_RECUPERAN_SOLAS = ["/pedido-vivo", "/hoja"];
+const SE_RECUPERAN_SOLAS = ["/pedido-vivo", "/hoja", "/pos"];
+const SIN_RED = "Sin conexión. Revisa el WiFi — lo que guardes ahora puede no registrarse.";
+const SIN_RED_POS = "Sin conexión. Sigue cobrando: las ventas se guardan en esta caja y suben solas al volver el internet.";
 
 export default function BannerConexion() {
   const estado = useConexion();
@@ -34,7 +37,7 @@ export default function BannerConexion() {
       {sinRed ? <WifiOff size={15} aria-hidden="true" /> : <Wifi size={15} aria-hidden="true" />}
       <span>
         {sinRed
-          ? "Sin conexión. Revisa el WiFi — lo que guardes ahora puede no registrarse."
+          ? (pathname === "/pos" ? SIN_RED_POS : SIN_RED)
           : "Ya hay conexión. Recarga para seguir trabajando."}
       </span>
       {!sinRed && (

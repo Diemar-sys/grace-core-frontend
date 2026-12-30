@@ -1,6 +1,6 @@
 # MAPA DEL FRONTEND — `bake-data-frontend`
 
-> Qué es cada archivo y dónde vive lo delicado. Actualizado 2026-12-24.
+> Qué es cada archivo y dónde vive lo delicado. Actualizado 2026-12-29.
 > Se pone al día al CERRAR EL DÍA, antes de generar el `commit_*.sh` (va en el mismo commit que el código).
 > La historia (fechas, mutantes, incidentes) vive en las bitácoras y en `git log`, no aquí.
 
@@ -56,7 +56,7 @@ Raíz de `src/`: `main.jsx` (monta `<App/>` en `FrappeProvider`, `enableSocket=f
 | `AvisoSesion.css` | Estilos de esta pantalla. |
 | `AvisoSesion.tsx` | Bloquea la pantalla si otra pestaña cambió la sesión. |
 | `BannerConexion.css` | Estilos de esta pantalla. |
-| `BannerConexion.jsx` | Aviso de red caída, en cualquier pantalla. El verde «Recarga» no sale en `/pedido-vivo` ni `/hoja` (se recuperan solas; `BannerConexion.test.tsx`). |
+| `BannerConexion.jsx` | Aviso de red caída, en cualquier pantalla. El verde «Recarga» no sale en `/pedido-vivo`, `/hoja` ni `/pos` (se recuperan solas); en `/pos` el rojo dice que la venta se guarda y sube sola (`BannerConexion.test.tsx`). |
 | `ErrorBoundary.jsx` | Boundary global: atrapa el error de render y ofrece recargar. |
 | `iconosModulos.jsx` | SVG de los tiles del Panel. |
 | `Layout.css` | Estilos de esta pantalla. |
