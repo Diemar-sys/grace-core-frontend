@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { capturasPorGuardar, claveCaptura, cuentaDia, leerMonto, previsualizar } from './cuentaPuertaReal';
+import { capturasPorGuardar, claveCaptura, cuentaDia, leerMonto, previsualizar, saldoPorCerrar } from './cuentaPuertaReal';
 
 // Formas de mentir: mandar lo que no cambió (pisa lo que otro guardó), perder un día, dejar pasar basura,
 // o confundir «borrado» (null → 0) con «inválido».
@@ -72,5 +72,20 @@ describe('cuentaPuertaReal', () => {
     const v = previsualizar(dias, total, { [claveCaptura('a', 'deposito')]: '30.2' });
     expect(v.dias[0].final).toBe(69.8);
     expect(v.total).toEqual({ monto: 150.1, final: 119.9 });
+  });
+});
+
+// Días reales de la torre (30-dic): el 28 se le deben 1,842.44 a P.REAL y el 29 debe 5,756.22.
+describe('saldoPorCerrar', () => {
+  const dia = (fecha: string, final: number, pagado = false) => ({ fecha, nota: '', final, pagado, final_mas: pagado ? 0 : Math.max(final, 0), final_menos: pagado ? 0 : Math.min(final, 0) });
+  it('🔴 los días sin marcar se restan y el saldo va en el ÚLTIMO de ellos; el marcado no cuenta, esté donde esté', () => {
+    expect(saldoPorCerrar([dia('2026-12-27', -500.94, true), dia('2026-12-28', -1842.44), dia('2026-12-29', 5756.22)])).toEqual({ fecha: '2026-12-29', saldo: 3913.78 });
+    expect(saldoPorCerrar([dia('2026-12-28', -1842.44), dia('2026-12-29', 5756.22, true)])).toEqual({ fecha: '2026-12-28', saldo: -1842.44 });
+    expect(saldoPorCerrar([dia('a', 100), dia('b', 50, true), dia('c', -30)])).toEqual({ fecha: 'c', saldo: 70 });
+  });
+  it('todo cerrado (o en 0) = nada; dos que se anulan = 0 a la vista; centavos exactos', () => {
+    expect(saldoPorCerrar([dia('a', 9, true), dia('b', 0)])).toBeNull();
+    expect(saldoPorCerrar([dia('a', 100), dia('b', -100)])).toEqual({ fecha: 'b', saldo: 0 });
+    expect(saldoPorCerrar([dia('a', 0.1), dia('b', 0.2)])?.saldo).toBe(0.3);
   });
 });

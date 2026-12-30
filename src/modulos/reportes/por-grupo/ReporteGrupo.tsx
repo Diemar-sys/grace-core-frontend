@@ -14,7 +14,7 @@ import { pesos } from '../../../compartido/utils/formato';
 import { fechaConDia } from '../../../compartido/utils/reporteCamionetas';
 import { claseDiferencia, conSigno } from '../../../compartido/utils/entregaPueblo';
 import useBorradorLocal from '../../../compartido/hooks/useBorradorLocal';
-import { capturasPorGuardar, claveCaptura, previsualizar, type Escritas } from './cuentaPuertaReal';
+import { capturasPorGuardar, claveCaptura, previsualizar, saldoPorCerrar, type Escritas } from './cuentaPuertaReal';
 
 interface Props {
   grupo: string; desde: string; hasta: string;
@@ -95,6 +95,7 @@ export default function ReporteGrupo({ grupo, desde, hasta, elegido, onDestinos,
     <>
       {destinos.map((x) => { const cols = x.columnas ?? columnas; const v = x === capturable && vista ? vista : x;
         const conPagado = x.puede_pagar !== undefined;   // solo P.REAL trae la casilla
+        const pendiente = conPagado ? saldoPorCerrar(v.dias) : null;
         return (
         <section className="cam-bloque" key={x.destino}>
           <div className="cam-bloque-head">
@@ -116,6 +117,7 @@ export default function ReporteGrupo({ grupo, desde, hasta, elegido, onDestinos,
                 <tr>
                   <th>Fecha</th>
                   {cols.map((c) => <th key={c.clave} className="cell-right">{c.titulo}</th>)}
+                  {conPagado && <th className="cell-right">SALDO POR CERRAR</th>}
                   {conPagado && <th className="cam-pagado">PAGADO</th>}
                 </tr>
               </thead>
@@ -143,6 +145,7 @@ export default function ReporteGrupo({ grupo, desde, hasta, elegido, onDestinos,
                       const n = d[c.clave];
                       return <td key={c.clave} className="cell-right">{n === undefined && d.nota === 'SIN COBRAR' ? '—' : celda(c.clave, n as number, '—')}</td>;
                     })}
+                    {conPagado && <td className="cell-right">{pendiente?.fecha === d.fecha && <span className={claseDiferencia(pendiente.saldo)}>{conSigno(pendiente.saldo)}</span>}</td>}
                     {conPagado && (
                       <td className="cell-center cam-pagado">
                         <input type="checkbox" aria-label={`PAGADO ${d.fecha}`} checked={!!d.pagado}
@@ -156,7 +159,7 @@ export default function ReporteGrupo({ grupo, desde, hasta, elegido, onDestinos,
                 <tr>
                   <td>TOTAL</td>
                   {cols.map((c) => <td key={c.clave} className="cell-right">{celda(c.clave, v.total[c.clave], pesos(0))}</td>)}
-                  {conPagado && <td />}
+                  {conPagado && <><td /><td /></>}
                 </tr>
               </tfoot>
             </table>

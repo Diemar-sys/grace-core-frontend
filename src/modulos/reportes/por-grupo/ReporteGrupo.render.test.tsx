@@ -146,4 +146,24 @@ describe('ReporteGrupo', () => {
     fireEvent.click(within(sec3).getByLabelText('PAGADO 2026-11-19'));
     await vi.waitFor(() => expect(h.marcarPagadoPuertaReal).toHaveBeenCalledWith('2026-11-19', false));
   });
+
+  it('🔴 P.REAL: SALDO POR CERRAR va justo antes de PAGADO y solo en el último día sin marcar; cerrado = vacío; otra sucursal no la trae', async () => {
+    const columna = async (a: number, b: number) => {
+      const d = sucursales(false) as any;
+      d.destinos[0].puede_pagar = false;
+      [a, b].forEach((n, i) => Object.assign(d.destinos[0].dias[i], { final_mas: Math.max(n, 0), final_menos: Math.min(n, 0) }));
+      d.destinos.push({ destino: 'P.BOSQUE', sin_cobrar: 0, total: { venta: 10 }, dias: [{ fecha: '2026-11-16', nota: '', venta: 10 }] });
+      h.reporteGrupo.mockResolvedValue(d);
+      const { unmount } = render(<ReporteGrupo grupo="SUCURSALES" desde="2026-11-16" hasta="2026-11-19" elegido="" onDestinos={vi.fn()} onError={vi.fn()} />);
+      const filas = within((await screen.findByRole('heading', { name: 'P.REAL' })).closest('section')!).getAllByRole('row');
+      expect(new Set(filas.map((f) => f.children.length)).size).toBe(1);   // encabezado, días y total parejos
+      expect(screen.getByRole('heading', { name: 'P.BOSQUE' }).closest('section')).not.toHaveTextContent('SALDO');
+      const textos = filas.map((f) => f.children[f.children.length - 2].textContent);
+      unmount();
+      return textos;
+    };
+    expect(await columna(-1842.44, 5756.22)).toEqual(['SALDO POR CERRAR', '', '+$3,913.78', '']);
+    expect(await columna(-1842.44, 0)).toEqual(['SALDO POR CERRAR', '−$1,842.44', '', '']);
+    expect(await columna(0, 0)).toEqual(['SALDO POR CERRAR', '', '', '']);
+  });
 });

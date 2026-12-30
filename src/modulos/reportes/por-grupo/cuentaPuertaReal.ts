@@ -70,3 +70,16 @@ export function previsualizar<T extends Fila>(dias: T[], total: Record<string, n
   for (const d of nuevos) for (const k of Object.keys(total)) suma[k] = (suma[k] ?? 0) + cent(d[k]);
   return { dias: nuevos, total: Object.fromEntries(Object.entries(suma).map(([k, v]) => [k, v / 100])) };
 }
+
+/** 30-dic (Diemar), columna entre DEUDA − y PAGADO: los días sin marcar se restan entre sí (DEUDA + contra DEUDA −) y el saldo sale
+ *  SOLO en el último de ellos. Positivo = P.REAL debe. El marcado ya trae sus dos DEUDA en 0: no cuenta. Todo cerrado = null. */
+export function saldoPorCerrar(dias: Fila[]): { fecha: string; saldo: number } | null {
+  let saldo = 0, ultimo = '';
+  for (const d of dias) {
+    const deuda = cent(d.final_mas) + cent(d.final_menos);
+    if (!deuda) continue;
+    saldo += deuda;
+    ultimo = d.fecha;
+  }
+  return ultimo ? { fecha: ultimo, saldo: saldo / 100 } : null;
+}
