@@ -1,6 +1,8 @@
 import { TENANT } from '../../config/tenant';
 import { escHTML } from './escHTML';
 import { horaLocal } from '../hora';
+import { importeEnLetra } from '../importeEnLetra';
+import type { DatosTicket } from '../../services/frappePOS';
 
 /**
  * Datos de la empresa leídos desde tenant.js → variables de entorno (.env).
@@ -32,9 +34,11 @@ const fmtHora = horaLocal;
  * @param pagos     [{metodo: string, monto: number}]
  * @param total     Total de la venta
  * @param cambio    Cambio entregado (solo si hay efectivo)
+ * @param folio    «No. TICKET»: el mismo código que se busca en Historial
+ * @param sucursal Encabezado de la caja que vende; lo vacío no sale
  * @returns HTML completo listo para imprimir
  */
-export function generarHTMLTicket(items: any[], cliente: string, pagos: any[] = [], total: number, cambio = 0): string {
+export function generarHTMLTicket(items: any[], cliente: string, pagos: any[] = [], total: number, cambio: number, folio: string, sucursal: DatosTicket): string {
   const filasItems = items
     .map(i => {
       const subtotal = i.qty * i.precio;
@@ -96,15 +100,12 @@ export function generarHTMLTicket(items: any[], cliente: string, pagos: any[] = 
 </head>
 <body>
   <div class="center">
-    <div class="empresa">${EMPRESA.nombre}</div>
-    <div class="subtitulo">${EMPRESA.subtitulo}</div>
-    <div class="dir">
-      ${EMPRESA.linea1}<br/>
-      ${EMPRESA.linea2}<br/>
-      TEL. ${EMPRESA.telefono}
-    </div>
+    <img src="${TENANT.logo}" alt="" style="width:150px"/>
+    <div class="empresa">${escHTML(sucursal.nombre || EMPRESA.linea1)}</div>
+    <div class="dir">${[sucursal.rfc && `RFC: ${sucursal.rfc}`, sucursal.direccion, sucursal.telefono && `TEL. ${sucursal.telefono}`].filter(Boolean).map(escHTML).join('<br/>')}</div>
   </div>
   <div class="div-eq"></div>
+  <div class="info-row"><span>No. TICKET:</span><span>${escHTML(folio)}</span></div>
   <div class="info-row"><span>FECHA:</span><span>${fmtFecha()}</span></div>
   <div class="info-row"><span>HORA:</span><span>${fmtHora()}</span></div>
   <span>${escHTML(cliente || 'Público en General')}</span>
@@ -134,6 +135,7 @@ export function generarHTMLTicket(items: any[], cliente: string, pagos: any[] = 
   ${filaCambio}
   <div class="div-dash"></div>
   <div class="footer">
+    ${importeEnLetra(total)}<br/>
     GRACIAS POR SU COMPRA<br/>
     ${EMPRESA.web}
   </div>

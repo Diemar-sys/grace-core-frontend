@@ -19,20 +19,23 @@
 
 .forma-pago { display: inline-flex; align-items: center; gap: 7px; }
 .hist-kpis { display: grid; grid-template-columns: 1.5fr repeat(3, 1fr); gap: var(--space-3); }
+.hist-kpis--clientes { grid-template-columns: minmax(0, 1fr); }
 .hist-kpi { display: flex; flex-direction: column; gap: 4px; padding: 16px 22px; background: var(--color-surface); border-radius: var(--radius-bento); box-shadow: var(--shadow-bento); font-size: 14px; font-weight: 600; color: var(--color-text-muted); }
 .hist-kpi strong { font: 700 27px/1.1 var(--font-display); letter-spacing: -.02em; color: var(--color-text); }
 .hist-kpi--total, .hist-kpi--total small { background: #3a3733; color: #d9d2c6; }
 .hist-kpi--total strong { font-size: 38px; color: #fff; }
 
 .hist-cuerpo { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr) minmax(250px, .8fr); gap: var(--space-4); flex: 1; min-height: 320px; }
-.hist-card { display: flex; flex-direction: column; gap: var(--space-3); min-height: 0; padding: 20px 22px; background: var(--color-surface); border-radius: var(--radius-bento); box-shadow: var(--shadow-bento); overflow-y: auto; }
+.hist-card { display: flex; flex-direction: column; gap: var(--space-3); min-height: 0; padding: 20px 22px; background: var(--color-surface); border-radius: var(--radius-bento); box-shadow: var(--shadow-bento); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--color-border-input) transparent; }
 .hist-categorias, .hist-ticket { align-self: start; max-height: 100%; }
-.hist-filas { display: flex; flex-direction: column; gap: 2px; margin: 0 -10px; overflow-y: auto; }
+.hist-filas { display: flex; flex-direction: column; gap: 2px; margin: 0 -10px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--color-border-input) transparent; }
 .hist-fila { display: grid; grid-template-columns: 86px 1fr 1.5fr minmax(92px, auto); align-items: center; gap: 14px; min-height: 54px; padding: 6px 14px; border: 0; border-radius: 14px; background: none; text-align: left; font: 15px var(--font-body); color: var(--color-text); cursor: pointer; }
 .hist-fila:hover { background: var(--color-surface-sunk); }
 .hist-fila[aria-pressed='true'] { background: var(--color-brand-hover); box-shadow: inset 4px 0 0 var(--color-brand); }
 .hist-fila strong { text-align: right; font: 700 18px var(--font-display); }
-.hist-hora { color: var(--color-text-muted); }
+.hist-hora { font-size: 13px; color: var(--color-text-muted); white-space: nowrap; }
+.hist-hora b { display: block; font: 600 14px var(--font-body); color: var(--color-text); }
+.hist-buscar { min-height: 44px; padding: 0 18px; border: 0; border-radius: var(--radius-pill); background: var(--color-surface-sunk); font: 600 15px var(--font-body); color: var(--color-text); }
 .hist-folio { font-weight: 600; }
 .hist-folio small { margin-left: 10px; font-weight: 400; }
 .hist-formas { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 14px; color: var(--color-text-muted); }

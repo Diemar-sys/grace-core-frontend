@@ -1,6 +1,6 @@
 # MAPA DEL FRONTEND — `bake-data-frontend`
 
-> Qué es cada archivo y dónde vive lo delicado. Actualizado 2026-12-29.
+> Qué es cada archivo y dónde vive lo delicado. Actualizado 2026-12-30.
 > Se pone al día al CERRAR EL DÍA, antes de generar el `commit_*.sh` (va en el mismo commit que el código).
 > La historia (fechas, mutantes, incidentes) vive en las bitácoras y en `git log`, no aquí.
 
@@ -134,12 +134,13 @@ Tests: `ConsultaPedido.totales.test.ts`.
 
 | Archivo | Qué es |
 |---|---|
-| `ConsultasPOS.jsx` | Historial, cancelación (solo Gerente), corte. |
+| `ConsultasPOS.jsx` | Historial (por canal), cancelación (solo Gerente), corte. |
 | `POSHistorial.css` | Estilos de esta pantalla. |
-| `POSHistorial.tsx` | Historial de ventas del POS con detalle y cancelar. 🔴 Lo pendiente de corte sale sin importes (corte ciego). |
-| `CorteCaja.tsx` | Corte de caja 🔴 **ciego**: se cuenta primero, el sistema enseña lo esperado después. Fondo, entradas/salidas, categorías, cortes anteriores. |
+| `POSHistorial.tsx` | Historial en dos pestañas: Público en general (POS, con cancelar y búsqueda por «No. de ticket» en las fechas elegidas) y Clientes (Hoja/B2B, solo se ve; lo separa el servidor). 🔴 Lo pendiente de corte sale sin importes (corte ciego). |
+| `CorteCaja.tsx` | Corte de caja 🔴 **ciego**: se cuenta primero, el sistema enseña lo esperado después. Solo dinero de ventas menos retiros (🔴 el fondo no entra), categorías, impuestos, cortes anteriores. |
+| `RetiroEfectivo.tsx` | Retiro de efectivo (también F7 en el POS): importe y motivo, ticket aparte. 🔴 El reintento lleva el mismo `uuid`. |
 | `CorteCaja.css` | Estilos de esta pantalla. |
-| `corteTicket.ts` | Puro: ticket del corte, ventas en efectivo, cortes que no cuadran. |
+| `corteTicket.ts` | Ticket del corte y del retiro, ventas en efectivo, cortes que no cuadran. |
 | `Categorias.tsx` · `FormaPago.tsx` | Pedazos que comparten corte e historial. |
 
 Tests: `corteTicket.test.ts`, `CorteCaja.render.test.tsx`, `POSHistorial.render.test.tsx`.
@@ -360,9 +361,9 @@ Tests: `Liquidacion.render.test.tsx`, `mermaAgrupada.test.ts`.
 
 | Archivo | Qué es |
 |---|---|
-| `cuentaPuertaReal.ts` | P.REAL: lo tecleado → `capturasPorGuardar` (solo lo que cambió, por día) y `previsualizar`/`cuentaDia` (🔴 espejo de `hoja_calculo.cuenta_preal` en centavos —ABARROTES bruto − su 20% = `abarrote_neto` (ABARROTES A PAGAR), PAGADO = DEUDA ± finales en 0—, para ver las diferencias al teclear; manda el servidor al guardar). |
+| `cuentaPuertaReal.ts` | P.REAL: lo tecleado → `capturasPorGuardar` (solo lo que cambió, por día) y `saldoPorCerrar` (los días sin PAGADO se restan entre sí; el saldo sale solo en el último) y `previsualizar`/`cuentaDia` (🔴 espejo de `hoja_calculo.cuenta_preal` en centavos —ABARROTES bruto − su 20% = `abarrote_neto` (ABARROTES A PAGAR), PAGADO = DEUDA ± finales en 0—, para ver las diferencias al teclear; manda el servidor al guardar). |
 | `ReportePorGrupo.tsx` | `/reportes/por-grupo` (solo Gerente; `/reportes/camionetas` redirige). Filtros en el renglón del título. Primero GRUPO (Camionetas, Pueblos, Clientes, Sucursales) y luego quién; los grupos que no son camioneta los pinta `ReporteGrupo.tsx`. Camionetas: Venta, gastos y vendido por categoría de cada camioneta por día. La merma se teclea en $: borrador local → Guardar → Cerrar por día (cerrada: «Reabrir» solo Luis/Administrator). Cuentas en `compartido/utils/reporteCamionetas.ts`; 🔴 el dinero viene sumado del servidor. |
-| `ReporteGrupo.tsx` | Tablas de Reportes → Pueblos / Clientes / Sucursales (un bloque por destino, un renglón por día). 🔴 Columnas y sumas vienen del servidor (`reporte_grupo`); solo pinta. Cada destino puede traer SUS columnas (pueblos: tabla del jefe, VEGIL con su 10%); las del grupo son las del total de abajo. GANANCIA con signo y color de texto. Tabla `cam-tabla--grupo` (encabezado en dos renglones, centrado). P.REAL (Sucursales): la tabla del jefe; con `puede_capturar` (Luis/Administrator) las columnas `mano` son casillas, borrador local → «Guardar» (`guardarCuentaPuertaReal`). Columna PAGADO solo en P.REAL (`puede_pagar`: Luis/Administrator/Diemar → `marcarPagadoPuertaReal` y relee). Tabla `cam-tabla--preal`: columnas parejas de 8.5rem; FECHA/PAGADO ajustables en `Pedido.css`. Vive dentro de `ReportePorGrupo.tsx`. |
+| `ReporteGrupo.tsx` | Tablas de Reportes → Pueblos / Clientes / Sucursales (un bloque por destino, un renglón por día). 🔴 Columnas y sumas vienen del servidor (`reporte_grupo`); solo pinta. Cada destino puede traer SUS columnas (pueblos: tabla del jefe, VEGIL con su 10%); las del grupo son las del total de abajo. GANANCIA con signo y color de texto. Tabla `cam-tabla--grupo` (encabezado en dos renglones, centrado). P.REAL (Sucursales): la tabla del jefe, con SALDO POR CERRAR entre DEUDA − y PAGADO; con `puede_capturar` (Luis/Administrator) las columnas `mano` son casillas, borrador local → «Guardar» (`guardarCuentaPuertaReal`). Columna PAGADO solo en P.REAL (`puede_pagar`: Luis/Administrator/Diemar → `marcarPagadoPuertaReal` y relee). Tabla `cam-tabla--preal`: columnas parejas de 8.5rem; FECHA/PAGADO ajustables en `Pedido.css`. Vive dentro de `ReportePorGrupo.tsx`. |
 
 Tests: `ReporteGrupo.render.test.tsx`, `cuentaPuertaReal.test.ts`.
 
@@ -482,7 +483,7 @@ Tests: `impuestos.test.js`.
 | `conteoBorrador.ts` | Borrador local del conteo físico (no se pierde al cerrar el modal). |
 | `db.ts` | Base `grace_pos`: `catalogo`, `stock`, `outbox` (ventas pendientes), `conteo`, `borradores`. |
 | `sync.ts` | Outbox: `drainOutbox` en orden, single-flight. Sin red → para; 4xx → esa fila `error` y sigue; 5xx → para sin condenar (🔴 si no, una venta durante un deploy se perdía). Push antes de pull. |
-| `uuid.ts` | UUID v4 con `getRandomValues` (la LAN es HTTP, `randomUUID` no existe ahí). |
+| `uuid.ts` | UUID v4 con `getRandomValues` (la LAN es HTTP, `randomUUID` no existe ahí). `folioTicket`: el «No. TICKET» (8 primeros; 🔴 el servidor corta igual en el Historial). |
 
 Tests: `borradorLocal.test.js`, `conteoBorrador.test.js`, `sync.test.js`.
 
@@ -512,15 +513,15 @@ Tests: `useAutoUppercase.test.jsx`, `useConexion.test.jsx`, `useInsumoForm.codig
 | `frappeHoja.ts` | `hoja_api` (mismo nombre en camelCase): hoja, guardar, guardarTodo, confirmarEnvio, reabrirEnvio, guardarMerma, confirmar, corregir, cerrarLlegada, reabrirLlegada, cobrosDeFactura, deshacerCobro, panesParaAgregar, agregarPan, miHoja, guardarRegreso, vistaBolillo, guardarBolillo, destinos, deudores, estadoCuenta, liquidar, rentabilidadCamionetas, guardarMermasCamioneta, cerrarMermaCamioneta, reabrirMermaCamioneta, registrarEntrega, reporteGrupo, guardarCuentaPuertaReal. `puedeRealizado` (pestaña de producción realizada). |
 | `frappeInventory.ts` | Catálogo: almacenes, grupos, UOM, CRUD de Item, stock, `siguienteCodigoInterno`. `GRUPOS_PARA_VENTA` (ABARROTES, VELAS) = reventa: precio de venta y compra, en el catálogo y en B2B. 🔴 `getPresentaciones` por `inventory_api.presentaciones`, NO por `Custom Field` (solo lo lee System Manager: a Guillermo le salían BIDON/PAQUETE en «Unidad de medida»). |
 | `frappePedido.ts` | Importar Excel, fechas, tablero, valorización, sugerencia de envío. |
-| `frappePOS.ts` | Perfil POS, productos, `crearVentaOffline` (lo llama el outbox), corte, historial, cancelar, recibir pan. |
+| `frappePOS.ts` | Perfil POS, encabezado del ticket de la sucursal (copia local por usuario, para imprimir sin red; 🔴 nunca el de otra), productos, `crearVentaOffline` (lo llama el outbox), corte, historial, cancelar, recibir pan. |
 | `frappeProduccion.ts` | BOM, costeo, entrada de pan, `entradoHoy`. |
 | `frappePurchase.ts` | Compras: confirmar/cancelar, consolidar, revertir pagado (con contraseña), reporte fiscal (`reportes_api.reporte_compras_mensual`, lo suma la base), `getKilosComprados`, escáner (`esCodigoDeBarras`, `buscarPorCodigo`, `ligarCodigo`). |
 | `frappeSales.ts` | Venta B2B, CxC, cobros. 🔴 Factura de la Hoja: el factor de impuesto sale de `custom_impuesto` del Item (`renglonDeFactura`), no de la plantilla. |
 | `frappeStock.ts` | Movimientos: entradas, salidas, mermas, ajustes, regalos, traspasos, conteo. 🔴 Listas largas de códigos van por POST: la URL topa en 4,094 caracteres (400). |
-| `printService.ts` | Cliente del print-server (`/print/...`): tickets de venta, corte, traspaso, B2B, Hoja, nómina, egreso. Cada ticket pregunta Arriba/Abajo (`rutaTermica`). |
+| `printService.ts` | Cliente del print-server (`/print/...`): tickets de venta, corte, traspaso, B2B, Hoja, nómina, egreso. Cada ticket pregunta Arriba/Abajo (`rutaTermica`), menos venta, corte y retiro del POS (`urlCaja`: la impresora de esa PC). |
 | `sucursalesConfig.ts` | Sucursales internas/extendidas del servidor, caché + pub/sub. 🔴 Sin destinos hardcodeados (fallback vacío). |
 
-Tests: `frappeAuth.recuperar.test.ts`, `frappeInventory.presentaciones.test.ts`, `frappePedido.test.ts`, `frappePurchase.buscar.test.js`, `frappeSales.buscar.test.js`, `frappeSales.cxc.test.js`, `frappeSales.facturaItems.test.ts`, `frappeSales.totales.test.js`, `frappeStock.envio.test.js`, `frappeStock.existencia.test.ts`.
+Tests: `datosTicket.test.ts`, `frappeAuth.recuperar.test.ts`, `frappeInventory.presentaciones.test.ts`, `frappePedido.test.ts`, `frappePurchase.buscar.test.js`, `frappeSales.buscar.test.js`, `frappeSales.cxc.test.js`, `frappeSales.facturaItems.test.ts`, `frappeSales.totales.test.js`, `frappeStock.envio.test.js`, `frappeStock.existencia.test.ts`.
 
 ### `compartido/styles/`
 
@@ -550,6 +551,7 @@ Tests: `frappeAuth.recuperar.test.ts`, `frappeInventory.presentaciones.test.ts`,
 | `entradaPan.ts` | PURO: Entrada de Pan: filas desde el pedido, item_code, payload, valor y costo editable. |
 | `entregaPueblo.ts` | Entrega de pueblo: conceptos (PÉRDIDA → MERMA), `resumenEntrega` (centavos enteros: diferencia, entregado; sin tope: los gastos son informe), `razonesGasto` (la razón de cada gasto para el Estado de cuenta), `conSigno` y `claseDiferencia` (color de texto `.dif` de `global.css`). Espejo de `caja_cobro.armar_entrega`. |
 | `errorFrappe.ts` | Traduce errores crudos de Frappe (HTML, stack) a mensajes para el usuario; `logError`. `esFallaTransitoria` (sin status o 5xx → se reintenta; 4xx no). |
+| `importeEnLetra.ts` | Total del ticket en letra (M.N.). |
 | `formato.ts` | `numero`/`pesos`/`cantidad` para México (coma de miles), sin `Intl` currency. |
 | `hojaDia.ts` | Hoja del día: bloques por categoría, `totalCapturado`, `estadoEnviado`, `ticketDeHoja`, `conDescuento`, borrador por fecha/destino, `conLlegadas`, `conPedidoVivo` (celda del socket → solo `pedido`), `ajustesALoQueLlego`, `conExistencia`/`quedanDe`/`tecleadoEnOtros` (Ex:N de producción realizada), `diaCorto`. |
 | `hora.ts` | Fechas y horas: `hoyISO` LOCAL (🔴 nunca `toISOString`), `horaFrappe` (TIME sin cero a la izquierda), `haceCuanto`, fechas corta/larga, rangos. `hastaFinDeMes`: «Desde» en día 1 → «Hasta» al fin de ese mes; lo usa TODA pantalla con rango de fechas (pantalla nueva con rango, también). |
@@ -564,7 +566,7 @@ Tests: `frappeAuth.recuperar.test.ts`, `frappeInventory.presentaciones.test.ts`,
 | `uom.ts` | `fmtUom`: alias de UOM solo para mostrar; no cambia lo que va a la API. |
 | `version.ts` | Detecta deploy nuevo comparando el bundle del `index.html` con el cargado. |
 
-Tests: `buscarPan.test.ts`, `cierreRuta.test.ts`, `entregaPueblo.test.ts`, `errorFrappe.test.js`, `formato.test.ts`, `hojaDia.test.ts`, `hora.test.js`, `itemGroups.test.js`, `liquidacion.test.js`, `precioCanal.test.ts`, `produccionCalc.test.ts`, `reloj.test.ts`, `reporteCamionetas.test.ts`, `security.test.js`, `uom.test.js`, `version.test.js`.
+Tests: `buscarPan.test.ts`, `cierreRuta.test.ts`, `entregaPueblo.test.ts`, `errorFrappe.test.js`, `formato.test.ts`, `hojaDia.test.ts`, `hora.test.js`, `importeEnLetra.test.ts`, `itemGroups.test.js`, `liquidacion.test.js`, `precioCanal.test.ts`, `produccionCalc.test.ts`, `reloj.test.ts`, `reporteCamionetas.test.ts`, `security.test.js`, `uom.test.js`, `version.test.js`.
 
 ### `compartido/utils/print/`
 
@@ -573,8 +575,8 @@ Tests: `buscarPan.test.ts`, `cierreRuta.test.ts`, `entregaPueblo.test.ts`, `erro
 | `egresoDesglose.ts` | Desglose de un egreso para imprimir. |
 | `escHTML.ts` | Escapa HTML de las plantillas. |
 | `printUtils.ts` | Envío al print-server (`/print`). |
-| `destinoTermica.ts` | «¿Dónde imprimo?» Arriba (USB torre) / Abajo (PC Windows por LPD) en CADA ticket: `<dialog>` nativo; Esc o «Cancelar» = `null` y cada envío a `/print` sale sin imprimir (🔴 toda forma de cierre resuelve la promesa: colgada = pantalla trabada); abajo = `?destino=abajo`. Test: `destinoTermica.test.ts`. |
-| `ticketTemplate.ts` | Plantilla del ticket de venta. |
+| `destinoTermica.ts` | «¿Dónde imprimo?» Arriba (USB torre) / Abajo (PC Windows por LPD) en CADA ticket: `<dialog>` nativo; Esc o «Cancelar» = `null` y cada envío a `/print` sale sin imprimir (🔴 toda forma de cierre resuelve la promesa: colgada = pantalla trabada); abajo = `?destino=abajo`. `urlCaja` = print-server de la propia computadora (POS). Test: `destinoTermica.test.ts`. |
+| `ticketTemplate.ts` | Respaldo en HTML del ticket de venta (encabezado de la sucursal) y del de compra. |
 
 Tests: `egresoDesglose.test.ts`.
 
@@ -584,7 +586,7 @@ Tests: `egresoDesglose.test.ts`.
 
 ## `print-server/`
 
-Flask aparte, corre en la TORRE (servicio de systemd) e imprime en la térmica por USB (arriba) o por LPD a la PC Windows de abajo (`?destino=abajo`, env `PRINTER_ABAJO_HOST`/`PRINTER_ABAJO_COLA`; 🔴 escpos llama `close()` dos veces: la de abajo manda una sola). `print_server.py` (servidor; 🔴 la versión del repo es la que corre), `test_fmt.py` (redondeo de montos), `test_abajo.py` (impresora de ABAJO por LPD contra un LPD falso; correr con `/opt/print-server-venv/bin/python3`), `setup.sh` / `setup_windows.bat` (instalación), `requirements.txt`, `README.md`, `DejaVuSansMono.ttf`.
+Flask aparte, corre en la TORRE (servicio de systemd) e imprime en la térmica por USB (arriba) o por LPD a la PC Windows de abajo (`?destino=abajo`, env `PRINTER_ABAJO_HOST`/`PRINTER_ABAJO_COLA`; 🔴 escpos llama `close()` dos veces: la de abajo manda una sola). `print_server.py` (servidor; 🔴 la versión del repo es la que corre; el ticket del POS sale de la copia instalada en cada caja), `logo_ticket.png` (logo en blanco y negro; 🔴 va junto a `print_server.py`, también en cada caja Windows), `test_ticket.py` (ticket del POS por sucursal), `test_fmt.py` (redondeo de montos), `test_abajo.py` (impresora de ABAJO por LPD contra un LPD falso; correr con `/opt/print-server-venv/bin/python3`), `setup.sh` / `setup_windows.bat` (instalación), `requirements.txt`, `README.md`, `DejaVuSansMono.ttf`.
 
 ## `testsprite-plans/`
 

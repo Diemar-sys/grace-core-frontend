@@ -33,7 +33,7 @@ describe('código + Enter', () => {
     const Barra = () => {
       const [b, setB] = useState('');
       return <POSCodigo busqueda={b} setBusqueda={setB} onCodigo={onCodigo} enfocar={0} haySeleccion={false} numEspera={0}
-        onCantidad={vi.fn()} onQuitar={vi.fn()} onEspera={vi.fn()} onRecibir={vi.fn()} />;
+        onCantidad={vi.fn()} onQuitar={vi.fn()} onEspera={vi.fn()} onRetiro={vi.fn()} onRecibir={vi.fn()} />;
     };
     render(<Barra />);
     const campo = screen.getByRole('searchbox') as HTMLInputElement;

@@ -1,8 +1,8 @@
 /* Corte de caja (23-dic). Bento: tarjetas blancas, píldoras, responsive por clase. */
 .corte { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-5); overflow-y: auto; }
-.corte p { margin: 0; font-size: 14px; color: var(--color-text-muted); }
+:is(.corte, .corte-retiro) p { margin: 0; font-size: 14px; color: var(--color-text-muted); }
 .corte h2 { margin: 0; font: 700 22px var(--font-display); color: var(--color-text); }
-.corte h3 { margin: 0; font: 700 17px var(--font-display); color: var(--color-text); }
+:is(.corte, .corte-retiro) h3 { margin: 0; font: 700 17px var(--font-display); color: var(--color-text); }
 .corte-cabecera { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .corte-cajas { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-4); }
 .corte-columnas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: var(--space-4); align-items: start; }
@@ -20,14 +20,14 @@
 .corte-btn:hover:not(:disabled) { transform: translateY(-2px); }
 .corte-btn:disabled { opacity: .5; cursor: not-allowed; }
 .corte-btn--principal { color: #fff; background: var(--color-brand); }
-.corte :is(button, input, select):focus-visible { outline: 3px solid var(--color-brand-light); outline-offset: 2px; }
+:is(.corte, .corte-retiro) :is(button, input, select):focus-visible { outline: 3px solid var(--color-brand-light); outline-offset: 2px; }
 .corte-pill { padding: 4px 12px; font-size: 13px; font-weight: 700; white-space: nowrap; border-radius: var(--radius-pill); }
 .corte-pill--ok { background: #dcfce7; color: #166534; }
 .corte-pill--falta { background: #fee2e2; color: #991b1b; }
 .corte-pill--sobra { background: #ffedd5; color: #9a3412; }
-.corte .corte-msg { padding: 10px 16px; font-weight: 600; border-radius: var(--radius-input); }
-.corte .corte-msg--ok { background: #dcfce7; color: #166534; }
-.corte .corte-msg--falta { background: #fee2e2; color: #991b1b; }
+:is(.corte, .corte-retiro) .corte-msg { padding: 10px 16px; font-weight: 600; border-radius: var(--radius-input); }
+:is(.corte, .corte-retiro) .corte-msg--ok { background: #dcfce7; color: #166534; }
+:is(.corte, .corte-retiro) .corte-msg--falta { background: #fee2e2; color: #991b1b; }
 .corte-pasos { display: flex; gap: 6px; margin: 0 auto; padding: 5px; list-style: none; background: var(--color-surface); border-radius: var(--radius-pill); box-shadow: var(--shadow-bento); }
 .corte-pasos li { display: flex; align-items: center; gap: 8px; padding: 6px 16px 6px 6px; border-radius: var(--radius-pill); font: 600 14px var(--font-body); color: var(--color-text-muted); }
 .corte-pasos i { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--color-surface-sunk); font-style: normal; font-size: 13px; }
@@ -52,13 +52,16 @@
 .corte-par strong { font: 700 20px var(--font-display); }
 .corte-par--total { padding-top: 12px; border-top: 1.5px solid var(--color-hairline); font-weight: 700; }
 .corte-par--total strong { font-size: 26px; }
-.corte-rojo { color: #991b1b; }
 .corte-nota { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
 .corte-nota .corte-monto { width: 100%; max-width: none; box-sizing: border-box; font-size: 15px; font-weight: 500; text-align: left; }
 .corte-btn--ancho { align-self: stretch; min-height: 54px; font-size: 17px; }
 .corte-fila { display: grid; grid-template-columns: 1.2fr 1.2fr 1.2fr 1fr auto; gap: var(--space-3); align-items: center; padding: 10px 8px; text-align: left;
   font: 14px var(--font-body); color: var(--color-text); background: none; border: 0; border-top: 1px solid var(--color-hairline); cursor: pointer; }
 .corte-fila:hover { background: var(--color-brand-hover); }
+.corte-monto--texto { width: 260px; text-align: left; font-size: 15px; font-weight: 500; }
+.corte-retiro-pie { display: flex; justify-content: flex-end; gap: var(--space-3); }
+.pos-modal-overlay .corte-retiro { width: 100%; max-width: 480px; }
+.pos-modal-overlay .corte-retiro-pie .corte-btn { flex: 1; min-height: 52px; font-size: 16px; }
 @media (max-width: 1200px) {
   .corte-revisa { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .corte-ventas { grid-column: 1 / -1; grid-row: auto; }

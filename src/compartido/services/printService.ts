@@ -1,23 +1,23 @@
 // Ruta relativa: el nginx del frontend proxya /print → print-server del host (torre).
 // Mismo origen → sin CORS, sin IP hardcodeada. En dev, vite.config proxya /print a localhost:6789.
 import { escHTML } from '../utils/print/escHTML';
-import { rutaTermica } from '../utils/print/destinoTermica';
+import { rutaTermica, urlCaja } from '../utils/print/destinoTermica';
+import { importeEnLetra } from '../utils/importeEnLetra';
+import type { DatosTicket } from './frappePOS';
 import { agruparPorTasa, subtotalPartidas, importePartida, ajusteDerivado } from '../utils/print/egresoDesglose';
 
 
 // Payloads de impresión = frontera de serialización al print-server. Los shapes
 // (items, pagos, desgloses) varían por flujo → tipos laxos a propósito; el print
 // server valida su propio contrato. Ponytail: tipar cada campo aquí es low-value.
-interface TicketData { items: any[]; cliente: any; pagos: any; total: number; cambio?: number; }
+interface TicketData { items: any[]; cliente: any; pagos: any; total: number; cambio?: number; folio: string; sucursal: DatosTicket; }
 type EgresoRow = Record<string, any>;
 
-export async function imprimirTicketTermico({ items, cliente, pagos, total, cambio = 0 }: TicketData) {
-  const url = await rutaTermica('/imprimir');
-  if (!url) return null;   // canceló: sin ticket
-  const res = await fetch(url, {
+export async function imprimirTicketTermico({ items, cliente, pagos, total, cambio = 0, folio, sucursal }: TicketData) {
+  const res = await fetch(urlCaja('/imprimir'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ items, cliente, pagos, total, cambio }),
+    body: JSON.stringify({ items, cliente, pagos, total, cambio, folio, sucursal, letra: importeEnLetra(total) }),
   });
   const data = await res.json();
   if (!data.ok) throw new Error(data.error || 'Error al imprimir');
@@ -25,13 +25,11 @@ export async function imprimirTicketTermico({ items, cliente, pagos, total, camb
 }
 
 /** `renglones`: [izquierda, derecha], título, o null = raya (corteTicket.ts `renglonesCorte`). */
-export async function imprimirCorteTermico(folio: string, renglones: ([string, string] | string | null)[]) {
-  const url = await rutaTermica('/imprimir-corte');
-  if (!url) return null;   // canceló: sin ticket
-  const res = await fetch(url, {
+export async function imprimirCorteTermico(folio: string, renglones: ([string, string] | string | null)[], titulo: string) {
+  const res = await fetch(urlCaja('/imprimir-corte'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ folio, renglones }),
+    body: JSON.stringify({ folio, renglones, titulo }),
   });
   const data = await res.json();
   if (!data.ok) throw new Error(data.error || 'Error al imprimir corte');

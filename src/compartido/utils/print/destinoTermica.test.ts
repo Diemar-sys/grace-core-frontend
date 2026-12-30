@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, vi, afterEach } from 'vitest';
-import { urlTermica, rutaTermica } from './destinoTermica';
-import { imprimirTicketHoja } from '../../services/printService';
+import { urlTermica, rutaTermica, urlCaja } from './destinoTermica';
+import { imprimirCorteTermico, imprimirTicketHoja, imprimirTicketTermico } from '../../services/printService';
 
 beforeAll(() => {
   // jsdom no trae showModal/close de <dialog>; close() avisa con 'close' como el navegador
@@ -19,6 +19,16 @@ describe('destino de la térmica', () => {
   it('arriba = la ruta de siempre; abajo = ?destino=abajo', () => {
     expect(urlTermica('/imprimir-venta-b2b', 'arriba')).toBe('/print/imprimir-venta-b2b');
     expect(urlTermica('/imprimir-venta-b2b', 'abajo')).toBe('/print/imprimir-venta-b2b?destino=abajo');
+  });
+
+  it('🔴 POS: venta, corte y retiro NO preguntan; en producción van a la propia computadora, no a la torre', async () => {
+    expect(urlCaja('/imprimir', false)).toBe('http://localhost:6789/imprimir');
+    const espia = vi.fn().mockResolvedValue({ json: () => Promise.resolve({ ok: true }) });
+    vi.stubGlobal('fetch', espia);
+    await imprimirTicketTermico({ items: [], cliente: 'X', pagos: [], total: 1, folio: 'A1B2C3D4', sucursal: { nombre: 'X', rfc: '', direccion: '', telefono: '' } });
+    await imprimirCorteTermico('C1', [], 'CORTE DE CAJA');
+    expect(dialogo()).toBeNull();
+    expect(espia.mock.calls.map(c => c[0])).toEqual([urlCaja('/imprimir'), urlCaja('/imprimir-corte')]);
   });
 
   it('pregunta, espera la respuesta y quita el diálogo', async () => {

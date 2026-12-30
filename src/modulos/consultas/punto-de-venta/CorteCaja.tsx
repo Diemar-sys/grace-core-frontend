@@ -1,19 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Check, CircleAlert, CircleCheck } from 'lucide-react';
 import { posService } from '../../../compartido/services/frappePOS';
-import { imprimirCorteTermico } from '../../../compartido/services/printService';
 import { pesos } from '../../../compartido/utils/formato';
-import { imprimirHTML } from '../../../compartido/utils/print/printUtils';
 import {
-  CONTADO_VACIO, FORMAS, fechaHora, generarHTMLCorte, leerMonto, noCuadran, nombreCaja, renglonesCorte, restar, retiroSugerido, ventasEnEfectivo,
+  CONTADO_VACIO, FORMAS, fechaHora, imprimirTicketCaja, leerMonto, noCuadran, nombreCaja, renglonesCorte, renglonesImpuesto, restar, ventasEnEfectivo,
   type Caja, type Contado, type Corte, type CorteResumen, type Forma,
 } from './corteTicket';
 import Categorias from './Categorias';
 import FormaPago from './FormaPago';
+import RetiroEfectivo from './RetiroEfectivo';
 import './POSHistorial.css';
 import './CorteCaja.css';
 
-const MOV_VACIO = { tipo: 'Salida', importe: '', motivo: '' };
 const tono = (dif: number) => (dif === 0 ? 'ok' : dif < 0 ? 'falta' : 'sobra');
 const PASOS = ['Cuenta', 'Revisa', 'Cerrado'];
 const textoDif = (dif: number) => (dif === 0 ? 'Cuadra' : dif < 0 ? `Faltan ${pesos(-dif)}` : `Sobran ${pesos(dif)}`);
@@ -25,9 +23,7 @@ export default function CorteCaja() {
   const [caja, setCaja] = useState<Caja | null>(null);
   const [contado, setContado] = useState<Contado>(CONTADO_VACIO);
   const [corte, setCorte] = useState<Corte | null>(null);
-  const [retirado, setRetirado] = useState('');
   const [nota, setNota] = useState('');
-  const [mov, setMov] = useState(MOV_VACIO);
   const [aviso, setAviso] = useState('');
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -47,42 +43,27 @@ export default function CorteCaja() {
 
   useEffect(() => { void hacer(cargar); }, [hacer, cargar]);
 
-  const mostrar = (c: Corte, fondo: number) => {
+  const mostrar = (c: Corte) => {
     const porForma = Object.fromEntries(c.pagos.map(p => [p.forma, String(p.contado)])) as Contado;
     setCorte(c); setContado(porForma); setNota(c.nota);
-    setRetirado(retiroSugerido(Number(porForma.Efectivo), fondo));
   };
 
   const abrirCaja = (c: Caja) => hacer(async () => {
-    setCaja(c); setContado(CONTADO_VACIO); setMov(MOV_VACIO);
-    if (c.abierto) mostrar(await posService.verCorte(c.abierto), c.fondo);   // se quedó a medias: se retoma
+    setCaja(c); setContado(CONTADO_VACIO);
+    if (c.abierto) mostrar(await posService.verCorte(c.abierto));   // se quedó a medias: se retoma
   });
 
   const volver = () => hacer(async () => { setCaja(null); setCorte(null); await cargar(); });
 
-  const contar = () => hacer(async () => { if (caja) mostrar(await posService.contarCaja(caja.caja, contado), caja.fondo); });
+  const contar = () => hacer(async () => { if (caja) mostrar(await posService.contarCaja(caja.caja, contado)); });
 
   const cerrar = () => hacer(async () => {
-    if (corte) setCorte(await posService.cerrarCorte(corte.name, contado, retirado, nota));
+    if (corte) setCorte(await posService.cerrarCorte(corte.name, contado, nota));
   });
 
-  const registrarMov = () => hacer(async () => {
-    if (!caja) return;
-    await posService.moverCaja(caja.caja, mov.tipo, mov.importe, mov.motivo);
-    setAviso(`${mov.tipo} de ${pesos(leerMonto(mov.importe))} registrada: ${mov.motivo}`);
-    setMov(MOV_VACIO);
-  });
-
-  const imprimir = () => hacer(async () => {
-    if (!corte) return;
-    try { await imprimirCorteTermico(corte.name, renglonesCorte(corte)); }
-    catch { imprimirHTML(generarHTMLCorte(corte)); }
-  });
+  const imprimir = () => hacer(async () => { if (corte) await imprimirTicketCaja('CORTE DE CAJA', corte.name, renglonesCorte(corte)); });
 
   const completo = FORMAS.every(f => leerMonto(contado[f]) !== null);
-  const efectivo = leerMonto(contado.Efectivo);
-  const saca = leerMonto(retirado);
-  const queda = efectivo === null || saca === null ? null : restar(efectivo, saca);
 
   const cerrado = corte?.estado === 'Cerrado';
   const paso = !corte ? 0 : cerrado ? 2 : 1;
@@ -149,26 +130,13 @@ export default function CorteCaja() {
         <div className="corte-columnas">
           <form className="corte-card" onSubmit={e => { e.preventDefault(); void contar(); }}>
             <h3>1. Cuenta lo que hay</h3>
-            <p>Todo el efectivo del cajón, con el fondo. Si no hubo, escribe 0.</p>
+            <p>Solo el dinero de las ventas: aparta el fondo y no lo cuentes. Si no hubo, escribe 0.</p>
             {FORMAS.map(f => <label key={f} className="corte-campo corte-campo--forma"><FormaPago forma={f} size={22} />{campo(f)}</label>)}
             <button className="corte-btn corte-btn--principal corte-btn--ancho" disabled={ocupado || !completo}>
               {ocupado ? 'Guardando…' : 'Guardar conteo'}
             </button>
           </form>
-          <form className="corte-card" onSubmit={e => { e.preventDefault(); void registrarMov(); }}>
-            <h3>Entradas y salidas de efectivo</h3>
-            <p>{caja.desde ? 'Lo que entró o salió del cajón sin ser venta. Regístralo antes de guardar el conteo.'
-              : `Primer corte: registra el fondo (${pesos(caja.fondo)}) como Entrada antes de contar.`}</p>
-            <label className="corte-campo"><span>Tipo</span>
-              <select className="corte-monto" value={mov.tipo} onChange={e => setMov({ ...mov, tipo: e.target.value })}>
-                <option>Salida</option><option>Entrada</option>
-              </select></label>
-            <label className="corte-campo"><span>Importe</span>
-              <input className="corte-monto" inputMode="decimal" value={mov.importe} onChange={e => setMov({ ...mov, importe: e.target.value })} /></label>
-            <label className="corte-campo"><span>Motivo</span>
-              <input className="corte-monto" maxLength={140} value={mov.motivo} onChange={e => setMov({ ...mov, motivo: e.target.value })} /></label>
-            <button className="corte-btn" disabled={ocupado || !leerMonto(mov.importe) || !mov.motivo.trim()}>Registrar</button>
-          </form>
+          <RetiroEfectivo caja={caja.caja} onHecho={setAviso} onOcupado={setOcupado} />
         </div>
       )}
 
@@ -196,33 +164,23 @@ export default function CorteCaja() {
 
           <section className="corte-card">
             <h3>De dónde sale el efectivo</h3>
-            <div className="corte-par"><span>Había en caja</span><b>{pesos(corte.fondo_anterior)}</b></div>
-            <div className="corte-par"><span>+ Ventas en efectivo</span><b>{pesos(ventasEnEfectivo(corte))}</b></div>
-            <div className="corte-par"><span>+ Entradas</span><b>{pesos(corte.entradas)}</b></div>
-            <div className="corte-par"><span>− Salidas</span><b>{pesos(corte.salidas)}</b></div>
+            <div className="corte-par"><span>Ventas en efectivo</span><b>{pesos(ventasEnEfectivo(corte))}</b></div>
+            {corte.retiros > 0 && <div className="corte-par"><span>− Retiros</span><b>{pesos(corte.retiros)}</b></div>}
             <div className="corte-par corte-par--total"><span>Debe haber</span><strong>{pesos(filas.find(f => f.forma === 'Efectivo')?.calculado ?? 0)}</strong></div>
-            {corte.movimientos.map((m, n) => (
-              <p key={n}>{m.tipo}: {m.motivo}, {pesos(m.importe)}</p>
-            ))}
           </section>
 
           <section className="corte-card">
-            <h3>{cerrado ? 'Corte cerrado' : 'Retira y cierra'}</h3>
+            <h3>{cerrado ? 'Corte cerrado' : 'Cierra el corte'}</h3>
             {cerrado ? (
               <>
-                <div className="corte-par"><span>Se retiró</span><b>{pesos(restar(filas.find(f => f.forma === 'Efectivo')?.contado ?? 0, corte.queda_en_caja))}</b></div>
-                <div className="corte-par corte-par--total"><span>Queda en caja</span><strong>{pesos(corte.queda_en_caja)}</strong></div>
                 <p>{corte.name} · cerrado por {corte.hecho_por}{corte.nota && ` · ${corte.nota}`}</p>
                 <button className="corte-btn corte-btn--principal corte-btn--ancho" onClick={imprimir} disabled={ocupado}>Imprimir ticket</button>
               </>
             ) : (
               <>
-                <label className="corte-campo"><span>Efectivo que retiras</span>
-                  <input className="corte-monto" inputMode="decimal" value={retirado} onChange={e => setRetirado(e.target.value)} /></label>
-                <div className="corte-par corte-par--total"><span>Queda en caja</span><strong className={queda !== null && queda < 0 ? 'corte-rojo' : ''}>{queda === null ? '—' : pesos(queda)}</strong></div>
                 <label className="corte-nota"><span>Nota (opcional)</span>
                   <input className="corte-monto" maxLength={500} placeholder="Ej. faltó cambio de $20" value={nota} onChange={e => setNota(e.target.value)} /></label>
-                <button className="corte-btn corte-btn--principal corte-btn--ancho" onClick={cerrar} disabled={ocupado || !completo || queda === null || queda < 0}>
+                <button className="corte-btn corte-btn--principal corte-btn--ancho" onClick={cerrar} disabled={ocupado || !completo}>
                   {ocupado ? 'Cerrando…' : 'Cerrar corte'}
                 </button>
                 <p>Revisa bien: ya cerrado no se cambia.</p>
@@ -235,6 +193,15 @@ export default function CorteCaja() {
             <div className="corte-par corte-par--total"><span>{corte.num_ventas} {corte.num_ventas === 1 ? 'venta' : 'ventas'}</span><strong>{pesos(corte.total_ventas)}</strong></div>
             <Categorias total={corte.total_ventas} filas={corte.categorias.map(k => ({ nombre: k.categoria, piezas: k.piezas, total: k.total }))} />
             {!corte.cuadra && <p className="corte-msg corte-msg--falta">Las categorías no suman el total de ventas.</p>}
+            {corte.impuestos.length > 0 && (
+              <>
+                <h3>Impuestos de lo vendido</h3>
+                {renglonesImpuesto(corte).map(([nombre, monto], n) => (
+                  <div key={n} className="corte-par"><span>{nombre}</span><b>{monto}</b></div>
+                ))}
+                <div className="corte-par corte-par--total"><span>Total</span><strong>{pesos(corte.total_ventas)}</strong></div>
+              </>
+            )}
           </section>
         </div>
       )}

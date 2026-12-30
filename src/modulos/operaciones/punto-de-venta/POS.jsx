@@ -7,6 +7,7 @@ import POSModalCobro from './POSModalCobro';
 import POSModalEspera from './POSModalEspera';
 import POSModalCantidad from './POSModalCantidad';
 import RecibirPan from './RecibirPan';
+import RetiroEfectivo from '../../consultas/punto-de-venta/RetiroEfectivo';
 import VentasRechazadas from './VentasRechazadas';
 import { usePorRecibir } from './usePorRecibir';
 import { porContar } from './recepcion';
@@ -16,13 +17,14 @@ import {
 import { generarHTMLTicket } from '../../../compartido/utils/print/ticketTemplate';
 import { imprimirHTML } from '../../../compartido/utils/print/printUtils';
 import { imprimirTicketTermico } from '../../../compartido/services/printService';
+import { posService } from '../../../compartido/services/frappePOS';
 import '../../../compartido/styles/global.css';
 import './POS.css';
 import '../../../compartido/styles/pos/POSModals.css';
 import { db } from '../../../compartido/db/db';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { seedCatalogo, seedStock, drainOutbox, leerRechazadas, reintentarErrores } from '../../../compartido/db/sync';
-import { generateUUID } from '../../../compartido/db/uuid';
+import { folioTicket, generateUUID } from '../../../compartido/db/uuid';
 import { DEFAULT_CUSTOMER } from '../../../compartido/config/constants';
 
 
@@ -94,6 +96,8 @@ function PuntoDeVenta() {
   const [itemSeleccionado, setItemSeleccionado] = useState(null);
   const [modalCantidad, setModalCantidad] = useState(false);
   const [recibiendo, setRecibiendo] = useState(false);
+  const [retirando, setRetirando] = useState(false);
+  const [retiroOcupado, setRetiroOcupado] = useState(false);
   const { datos: porRecibir, error: errorRecibir, releer: releerRecibir, poner: ponerRecibido } = usePorRecibir();
 
   // ── Cobro ───────────────────────────────────
@@ -120,6 +124,7 @@ function PuntoDeVenta() {
   }, []);
 
   useEffect(() => { cargarProductos(); }, [cargarProductos]);
+  useEffect(() => { posService.guardarDatosTicket().catch(() => {}); }, []);   // si falla, se usa lo ya guardado
 
   // Ventas rechazadas por el server (outbox estado='error'): sin este contador
   // una venta cobrada en mostrador podía morir invisible en la cola. La banda
@@ -306,9 +311,9 @@ function PuntoDeVenta() {
     setModalCobrar(true);
   };
 
-  const hayModal = modalCobrar || modalEspera || modalCantidad || recibiendo || viendoRechazadas;
+  const hayModal = modalCobrar || modalEspera || modalCantidad || recibiendo || viendoRechazadas || retirando;
   const teclas = useRef({});
-  teclas.current = hayModal ? {} : { F2: () => document.getElementById('pos-busqueda')?.focus(), F5: pedirCantidad, F6: quitarSeleccionado, F8: esperar, F9: () => setRecibiendo(true), F10: abrirCobro };
+  teclas.current = hayModal ? {} : { F2: () => document.getElementById('pos-busqueda')?.focus(), F5: pedirCantidad, F6: quitarSeleccionado, F7: () => setRetirando(true), F8: esperar, F9: () => setRecibiendo(true), F10: abrirCobro };
   useEffect(() => {
     const alTeclear = (e) => {
       // F5 es Cantidad (como en SICAR): nunca recarga, ni con una ventana abierta. Ctrl+F5 sí.
@@ -368,10 +373,12 @@ function PuntoDeVenta() {
       drainOutbox().finally(refrescarErrores);
 
       // 4) Impresión — no toca red
+      const folio = folioTicket(venta.uuid);
+      const sucursal = posService.datosTicketGuardados();
       try {
-        await imprimirTicketTermico({ items: ticket, cliente, pagos: pagosArray, total, cambio });
+        await imprimirTicketTermico({ items: ticket, cliente, pagos: pagosArray, total, cambio, folio, sucursal });
       } catch {
-        imprimirHTML(generarHTMLTicket(ticket, cliente, pagosArray, total, cambio));
+        imprimirHTML(generarHTMLTicket(ticket, cliente, pagosArray, total, cambio, folio, sucursal));
       }
       const cambioFmt = cambio > 0 ? ` | Cambio: ${fmt(cambio)}` : '';
       showToast(`Venta registrada — Total: ${fmt(total)}${cambioFmt}`);
@@ -407,6 +414,7 @@ function PuntoDeVenta() {
         onCantidad={pedirCantidad}
         onQuitar={quitarSeleccionado}
         onEspera={esperar}
+        onRetiro={() => setRetirando(true)}
         onRecibir={() => setRecibiendo(true)}
         numRecibir={porContar(porRecibir)}
       />
@@ -477,6 +485,15 @@ function PuntoDeVenta() {
 
       {viendoRechazadas && (
         <VentasRechazadas ventas={rechazadas} onReintentar={reintentarVentasError} onCerrar={() => setViendoRechazadas(false)} />
+      )}
+
+      {retirando && (
+        <div className="pos-modal-overlay" role="dialog" aria-modal="true" aria-label="Retiro de efectivo"
+          onKeyDown={e => { if (e.key === 'Escape' && !retiroOcupado) setRetirando(false); }}>
+          <RetiroEfectivo onOcupado={setRetiroOcupado} onHecho={aviso => { setRetirando(false); showToast(aviso); }}>
+            <button type="button" className="corte-btn" disabled={retiroOcupado} onClick={() => setRetirando(false)}>Cancelar</button>
+          </RetiroEfectivo>
+        </div>
       )}
 
       {recibiendo && (

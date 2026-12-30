@@ -9,12 +9,13 @@
  */
 
 import FrappeBase from './FrappeBase';
+import { auth } from './frappeAuth';
 import { DEFAULT_CUSTOMER } from '../config/constants';
 import { TENANT } from '../config/tenant';
 import type { PorRecibir } from '../../modulos/operaciones/punto-de-venta/recepcion';
-import type { DetalleVenta } from '../../modulos/consultas/punto-de-venta/POSHistorial';
+import type { Canal, DetalleVenta } from '../../modulos/consultas/punto-de-venta/POSHistorial';
 import type { OutboxVenta } from '../db/db';
-import type { Caja, Contado, Corte, CorteResumen } from '../../modulos/consultas/punto-de-venta/corteTicket';
+import type { Caja, Contado, Corte, CorteResumen, Retiro } from '../../modulos/consultas/punto-de-venta/corteTicket';
 
 /** Ruta base de los métodos whitelisted del POS */
 const POS_METHOD = (fn: string) =>
@@ -30,7 +31,12 @@ const FORMAS_PAGO_MAP: Record<string, string> = {
 /** POS Profile de respaldo si el usuario no tiene uno asignado */
 const DEFAULT_POS_PROFILE = TENANT.posProfileDefault;
 
-interface PosProfileData { name: string; warehouse: string | null; }
+/** Encabezado del ticket de una sucursal. Vacío = ese renglón no sale; nunca se rellena con el de otra. */
+export interface DatosTicket { nombre: string; rfc: string; direccion: string; telefono: string; }
+const TICKET_VACIO: DatosTicket = { nombre: '', rfc: '', direccion: '', telefono: '' };
+const CLAVE_TICKET = 'pos_datos_ticket';
+
+interface PosProfileData { name: string; warehouse: string | null; ticket?: DatosTicket; }
 interface PagoInput { metodo: string; monto: number; }
 interface ItemInput {
   item_code: string;
@@ -78,6 +84,22 @@ class FrappePOSService extends FrappeBase {
   async getWarehouse(): Promise<string | null> {
     const { warehouse } = await this._getProfileData();
     return warehouse;
+  }
+
+  /** Al abrir el POS: deja en esta computadora el encabezado de SU sucursal, para que el ticket salga bien sin internet. */
+  async guardarDatosTicket(): Promise<void> {
+    const { ticket } = await this._getProfileData();
+    if (ticket) localStorage.setItem(CLAVE_TICKET, JSON.stringify({ usuario: auth.getUser()?.email, ticket }));
+  }
+
+  /** Sin red. 🔴 Solo los del usuario de la sesión: los que dejó otra sucursal en esta computadora no se imprimen. */
+  datosTicketGuardados(): DatosTicket {
+    try {
+      const { usuario, ticket } = JSON.parse(localStorage.getItem(CLAVE_TICKET) || '{}');
+      return usuario && usuario === auth.getUser()?.email ? { ...TICKET_VACIO, ...ticket } : TICKET_VACIO;
+    } catch {
+      return TICKET_VACIO;
+    }
   }
 
   /** Limpia el caché de sesión. Llamar desde logout() para evitar que un usuario
@@ -179,14 +201,15 @@ class FrappePOSService extends FrappeBase {
   historialCortes(): Promise<CorteResumen[]> {
     return this._corte(`historial?desde=${fechaLocal(new Date(Date.now() - 6 * 86_400_000))}`);
   }
-  moverCaja(caja: string, tipo: string, importe: string, motivo: string): Promise<void> {
-    return this._corte('mover', { caja, tipo, importe: sinFormato(importe), motivo });
+  /** Sin `caja` el servidor usa la de la sesión. `uuid`: reintentar el mismo retiro no lo guarda dos veces. */
+  retirarCaja(importe: string, motivo: string, uuid: string, caja?: string): Promise<Retiro> {
+    return this._corte('retirar', { importe: sinFormato(importe), motivo, uuid, caja });
   }
   contarCaja(caja: string, contado: Contado): Promise<Corte> {
     return this._corte('contar', { caja, contado: contadoLimpio(contado) });
   }
-  cerrarCorte(corte: string, contado: Contado, retirado: string, nota: string): Promise<Corte> {
-    return this._corte('cerrar', { corte, contado: contadoLimpio(contado), retirado: sinFormato(retirado), nota });
+  cerrarCorte(corte: string, contado: Contado, nota: string): Promise<Corte> {
+    return this._corte('cerrar', { corte, contado: contadoLimpio(contado), nota });
   }
 
   /**
@@ -195,9 +218,9 @@ class FrappePOSService extends FrappeBase {
    * @param {string} fechaFin    - Fecha fin ISO YYYY-MM-DD.
    * @returns {Promise<Object>} Datos del reporte.
    */
-  async getReporteVentas(fechaInicio: string, fechaFin: string) {
+  async getReporteVentas(fechaInicio: string, fechaFin: string, canal: Canal) {
     const posProfile = await this.getPOSProfile();
-    const params = new URLSearchParams({ fecha_inicio: fechaInicio, fecha_fin: fechaFin, pos_profile: posProfile });
+    const params = new URLSearchParams({ fecha_inicio: fechaInicio, fecha_fin: fechaFin, pos_profile: posProfile, canal });
     const json = await this._fetch(`${POS_METHOD('get_reporte_ventas')}?${params}`);
     return json?.message;
   }
@@ -218,13 +241,13 @@ class FrappePOSService extends FrappeBase {
    * @param {string|null} [fecha] - Fecha ISO YYYY-MM-DD.
    * @returns {Promise<Array>} Lista de Sales Invoices.
    */
-  async getVentasDelDia(fechaInicio: string | null = null, fechaFin: string | null = null): Promise<any[]> {
+  async getVentasDelDia(fechaInicio: string | null = null, fechaFin: string | null = null, canal: Canal = 'publico'): Promise<any[]> {
     const hoy = fechaLocal(); // local, no UTC: después de las 18:00 "hoy" ya no sería hoy
 
     const desde = fechaInicio || hoy;
     const hasta = fechaFin || desde;
     const posProfile = await this.getPOSProfile();
-    const params = new URLSearchParams({ fecha_inicio: desde, fecha_fin: hasta, pos_profile: posProfile });
+    const params = new URLSearchParams({ fecha_inicio: desde, fecha_fin: hasta, pos_profile: posProfile, canal });
     const json = await this._fetch(`${POS_METHOD('get_ventas_historial')}?${params}`);
     return json?.message || [];
   }

@@ -6,19 +6,21 @@ const m = vi.hoisted(() => ({
   CAT: [['1001', 'MANTECADA GDE'], ['1002', 'OJOS'], ['1003', 'CHINOS'], ['1004', 'OREJAS'], ['1005', 'NUNCA LLEGÓ']].map(([item_code, item_name]) =>
     ({ item_code, item_name, custom_departamento: 'PAN DULCE', custom_precio_de_venta: 14 })),
   STOCK: [{ item_code: '1001', qty: 100 }, { item_code: '1002', qty: 3 }, { item_code: '1003', qty: 0 }, { item_code: '1004', qty: -5 }],
-  pintadas: [] as string[], imprimir: vi.fn(), leerRechazadas: vi.fn(), reintentarErrores: vi.fn(), drainOutbox: vi.fn(),
+  pintadas: [] as string[], imprimir: vi.fn(), leerRechazadas: vi.fn(), reintentarErrores: vi.fn(), drainOutbox: vi.fn(), retirar: vi.fn(), corte: vi.fn(),
 }));
 vi.mock('dexie-react-hooks', () => ({ useLiveQuery: (f: () => unknown) => f() }));
 vi.mock('../../../compartido/db/db', () => ({ db: { catalogo: { toArray: () => m.CAT }, outbox: { add: vi.fn() }, transaction: (...a: unknown[]) => (a[3] as () => unknown)(),
   stock: { toArray: () => m.STOCK, get: (c: string) => m.STOCK.find(s => s.item_code === c),
     update: (c: string, { qty }: { qty: number }) => { m.STOCK = m.STOCK.map(s => (s.item_code === c ? { ...s, qty } : s)); } } } }));
-vi.mock('../../../compartido/services/printService', async (real) => ({ ...(await real<object>()), imprimirTicketTermico: m.imprimir }));
+vi.mock('../../../compartido/services/printService', async (real) => ({ ...(await real<object>()), imprimirTicketTermico: m.imprimir, imprimirCorteTermico: m.corte }));
 vi.mock('./PanDibujo', () => ({ default: ({ nombre }: { nombre: string }) => { m.pintadas.push(nombre); return null; } }));
 vi.mock('../../../compartido/db/sync', () => ({ seedCatalogo: vi.fn(), seedStock: vi.fn(), drainOutbox: m.drainOutbox,
   leerRechazadas: m.leerRechazadas, reintentarErrores: m.reintentarErrores }));
 vi.mock('../../../app/Layout', () => ({ default: ({ children }: { children: ReactNode }) => <main>{children}</main> }));
 vi.mock('./usePorRecibir', () => ({ usePorRecibir: () => ({ datos: null, error: '', releer: vi.fn(), poner: vi.fn() }) }));
+vi.mock('../../../compartido/services/frappePOS', async (real) => { const r = await real<{ posService: object }>(); Object.assign(r.posService, { retirarCaja: m.retirar }); return r; });
 import PuntoDeVenta from './POS';
+import { db } from '../../../compartido/db/db';
 
 const RECHAZADA = { uuid: 'u1', estado: 'error', created_at: '2026-07-06T18:11:26.341Z', total: 28, error: 'Item desconocido en la venta: MP_X',
   items: [{ item_code: 'MP_X', item_name: 'PAN VIEJO', qty: 2 }] };
@@ -37,6 +39,27 @@ describe('pantalla del POS', () => {
     await screen.findByRole('dialog');
     expect(tecla('F5')).toBe(false);
     expect(document.querySelectorAll('.pos-modal-overlay')).toHaveLength(1);
+  });
+  it('🔴 F7 retira de la caja de la sesión; si falla la red, el reintento lleva el MISMO identificador', async () => {
+    m.retirar.mockRejectedValueOnce(new Error('Sin conexión')).mockResolvedValue({ name: 'MOV-1', caja: 'Grace POS - Paseos', importe: 200, motivo: 'Agua', hecho_por: 'Ana', fecha: '2026-12-29 14:00:00' });
+    m.corte.mockResolvedValue({ ok: true });
+    render(<PuntoDeVenta />);
+    fireEvent.click(document.getElementById('prod-1001')!);
+    expect(tecla('F7')).toBe(false);
+    fireEvent.change(screen.getByLabelText('Importe'), { target: { value: '200' } });
+    fireEvent.change(screen.getByLabelText('Motivo'), { target: { value: 'Agua' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar retiro' }));
+    await screen.findByText('Sin conexión');
+    expect((screen.getByLabelText('Importe') as HTMLInputElement).value).toBe('200');
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar retiro' }));
+    await screen.findByText('Retiro de $200.00 registrado');
+    const [a, b] = m.retirar.mock.calls;
+    expect(a).toEqual(b);
+    expect(a[2]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(a[3]).toBeUndefined();
+    expect(m.corte).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByLabelText('Cantidad de MANTECADA GDE: 1')).toBeTruthy();   // la venta a medias sigue ahí
   });
   it('F5 con renglón abre la ventana de cantidad', () => {
     render(<PuntoDeVenta />);
@@ -124,6 +147,10 @@ describe('pantalla del POS', () => {
       fireEvent.click(cobrar);
       await waitFor(() => expect(m.imprimir).toHaveBeenCalled());
       expect([m.STOCK[0].qty, dice('1001')]).toEqual([96, 'Quedan 96']);
+      // el papel lleva el código de ESTA venta y el encabezado de la caja
+      const [guardada, impresa] = [vi.mocked(db.outbox.add).mock.calls[0][0], m.imprimir.mock.calls[0][0]];
+      expect(impresa.folio).toBe(guardada.uuid.slice(0, 8).toUpperCase());
+      expect(impresa.sucursal).toHaveProperty('rfc');
       acabar();
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       expect(dice('1001')).toBe('Quedan 96');

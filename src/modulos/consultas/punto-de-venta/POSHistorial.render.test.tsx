@@ -3,15 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const s = vi.hoisted(() => ({ getVentaDetalle: vi.fn() }));
 vi.mock('../../../compartido/services/frappePOS', () => ({ posService: s }));
-import POSHistorial, { type Venta } from './POSHistorial';
+import POSHistorial, { periodosHasta, type Canal, type Venta } from './POSHistorial';
 
 const v = (n: number, extra: Partial<Venta> = {}): Venta => ({ name: `ACC-SINV-2026-0${n}`, customer: 'Público en General', grand_total: n, creation: '2026-12-23 11:31:00.123',
   docstatus: 1, formas: ['Efectivo', 'Tarjeta'], piezas: 3, custom_corte_caja: null, ...extra });
 const detalle = (name: string) => ({ name, vendio: 'Ana', total: 50, cambio: 150, pagos: [{ forma: 'Efectivo', monto: 200 }],
   items: [{ item_code: '1', item_name: `PAN ${name.slice(-4)}`, qty: 2, rate: 25, amount: 50 }] });
-const onCancelarVenta = vi.fn();
-const pintar = (ventas: Venta[], num = ventas.length) => render(<POSHistorial ventasHoy={ventas} loadingHist={false} rangoInicio="2026-12-23" rangoFin="2026-12-23"
-  setRangoInicio={vi.fn()} setRangoFin={vi.fn()} loadingReporte={false} setHoy={vi.fn()} setEstaSemana={vi.fn()} setEsteMes={vi.fn()}
+const onCancelarVenta = vi.fn(), setCanal = vi.fn();
+const pintar = (ventas: Venta[], num = ventas.length, canal: Canal = 'publico') => render(<POSHistorial canal={canal} setCanal={setCanal} ventasHoy={ventas} loadingHist={false} rangoInicio="2026-12-23" rangoFin="2026-12-23"
+  setRangoInicio={vi.fn()} setRangoFin={vi.fn()} loadingReporte={false}
   onAbrirCorte={null} puedeCancel onCancelarVenta={onCancelarVenta}
   datosReporte={{ total_ventas: 200, num_transacciones: num, por_forma_pago: [{ forma_pago: 'Tarjeta', total: 50 }], por_departamento: [{ departamento: 'VELAS', total: 200, cantidad: 4 }] }} />);
 
@@ -53,6 +53,32 @@ describe('POSHistorial', () => {
     expect(document.querySelector('.hist-cuerpo > .hist-ticket')!.textContent).not.toContain('$');
     expect(document.querySelector('.hist-lista')!.textContent).not.toContain('$');
     expect(screen.getByRole('button', { name: 'Cancelar venta' })).toBeTruthy();
+  });
+  it('🔴 Clientes: sale el cliente, sin formas de pago ni «Cancelar venta», y los renglones más impuesto suman el total', async () => {
+    s.getVentaDetalle.mockResolvedValue({ ...detalle('ACC-SINV-2026-01002'), total: 54, cambio: 0, pagos: [] });
+    pintar([v(1002, { customer: 'ALEJANDRO TORRES', formas: [] })], 1, 'clientes');
+    expect(await screen.findByText('Impuestos menos descuentos')).toBeTruthy();
+    expect(screen.getByText('$4.00')).toBeTruthy();
+    expect(document.querySelector('.hist-fila')!.textContent).toContain('ALEJANDRO TORRES');
+    expect(document.querySelector('.hist-kpis')!.textContent).not.toMatch(/Efectivo|Tarjeta|Transferencia/);
+    expect(screen.queryByRole('button', { name: 'Cancelar venta' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Público en general' }));
+    expect(setCanal).toHaveBeenCalledWith('publico');
+  });
+  it('No. de ticket: encuentra la venta aunque se teclee en minúsculas; si no está, lo dice', async () => {
+    pintar([v(1268, { ticket: 'A1B2C3D4' }), v(1267, { ticket: 'FF00AA11' }), v(1266, { ticket: null })]);
+    const caja = screen.getByLabelText('No. de ticket');
+    fireEvent.change(caja, { target: { value: ' ff00aa11' } });
+    expect(await screen.findByText('PAN 1267')).toBeTruthy();
+    expect(document.querySelectorAll('.hist-fila')).toHaveLength(1);
+    fireEvent.change(caja, { target: { value: '99999999' } });
+    expect(screen.getByText('Ese ticket no está en estas fechas.')).toBeTruthy();
+    fireEvent.change(caja, { target: { value: '' } });
+    expect(document.querySelectorAll('.hist-fila')).toHaveLength(3);
+  });
+  it('periodos: la semana arranca en lunes, también en domingo y cruzando de mes', () => {
+    expect(periodosHasta(new Date(2026, 11, 29)).map(p => p[1])).toEqual(['2026-12-29', '2026-12-28', '2026-12-01']);
+    expect(periodosHasta(new Date(2027, 0, 3)).map(p => p[1])).toEqual(['2027-01-03', '2026-12-28', '2027-01-01']);
   });
   it('lista topada: lo dice', () => {
     pintar([v(1268)], 700);

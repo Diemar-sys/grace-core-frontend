@@ -6,6 +6,7 @@ import traceback
 import glob
 import os
 import sys
+import textwrap
 
 app = Flask(__name__)
 
@@ -436,52 +437,64 @@ def render_traspaso_image(data):
     return render_lines_image(rows)
 
 
+def _logo_ticket():
+    """Logo en puro negro o blanco (la térmica no hace grises). Sin archivo, el ticket sale igual, sin logo."""
+    ruta = os.path.join(_HERE, 'logo_ticket.png')
+    return Image.open(ruta).convert('1') if os.path.exists(ruta) else None
+
+
 def render_venta_pos_image(data):
-    """Ticket de venta de mostrador (POS): items, pagos, cambio. Imagen chica."""
+    """Ticket de venta de mostrador (POS) con el encabezado de SU sucursal; el dato que falte no sale, nunca el de otra."""
     body = 22
-    small = 18
     cols = _cols(body)
     money = fmt
     now = datetime.now()
-    rows = [
-        {'text': 'GRACE', 'size': 34, 'align': 'c'},
-        {'text': 'Panaderia & Reposteria', 'size': small, 'align': 'c'},
-        {'text': 'AV. SANTUARIO DEL MILAGRO', 'size': small, 'align': 'c'},
-        {'text': 'TEL. 4425991147', 'size': small, 'align': 'c'},
-        {'rule': True},
-        {'text': 'TICKET DE VENTA', 'size': 22, 'align': 'c'},
-        {'rule': True},
-        {'text': f"Fecha:   {now.strftime('%d/%m/%Y')}", 'size': body},
-        {'text': f"Hora:    {now.strftime('%H:%M')}", 'size': body},
+    suc = data.get('sucursal') if isinstance(data.get('sucursal'), dict) else {}
+    dato = lambda campo: str(suc.get(campo) or '').strip()[:140]   # noqa: E731
+    centrado = lambda texto, size=body: [{'text': t, 'size': size, 'align': 'c'} for t in textwrap.wrap(texto, _cols(size))]   # noqa: E731
+    renglon = lambda cant, precio, imp: {'text': f"{cant:>7}{precio:>12}{imp:>{cols - 19}}", 'size': body}   # noqa: E731
+    rows = centrado(dato('nombre') or 'PANADERIAS GRACE', 28)
+    rows += centrado(f"RFC: {dato('rfc')}") if dato('rfc') else []
+    rows += centrado(dato('direccion'))
+    rows += centrado(f"TEL. {dato('telefono')}") if dato('telefono') else []
+    rows.append({'rule': True})
+    if data.get('folio'):
+        rows.append({'lr': ('No. TICKET:', str(data['folio'])[:20]), 'size': body})
+    rows += [
+        {'lr': (now.strftime('%d/%m/%Y'), now.strftime('%I:%M %p')), 'size': body},
         {'text': f"Cliente: {str(data['cliente'])[:cols - 9]}", 'size': body},
         {'rule': True},
-        {'lr': ('PRODUCTO', 'TOTAL'), 'size': body},
+        renglon('CANT', 'PRECIO', 'IMPORTE'),
         {'rule': True},
     ]
     total_qty = 0
     for it in data['items']:
-        nombre = str(it.get('item_name') or '')
         qty = float(it.get('qty', 1) or 0)
         precio = float(it.get('precio', 0) or 0)
         total_qty += qty
-        rows.append({'text': nombre[:cols], 'size': body})
-        rows.append({'lr': (f"  {_qty(qty)} x {money(precio)}", money(qty * precio)), 'size': body})
-    rows.append({'rule': True})
-    rows.append({'text': f"Articulos: {_qty(total_qty)}", 'size': body})
-    rows.append({'rule': True})
-    rows.append({'lr': ('TOTAL:', money(data['total'])), 'size': 30})
-    rows.append({'rule': True})
+        rows.append({'text': str(it.get('item_name') or '')[:cols], 'size': body})
+        rows.append(renglon(_qty(qty), money(precio), money(qty * precio)))
+    rows += [
+        {'rule': True},
+        {'lr': ('ARTICULOS:', _qty(total_qty)), 'size': body},
+        {'lr': ('TOTAL:', money(data['total'])), 'size': 32},
+    ]
     for pago in data['pagos']:
         monto = float(pago.get('monto', 0) or 0)
         if monto > 0:
-            metodo = str(pago.get('metodo', '') or '').upper()
-            rows.append({'lr': (metodo, money(monto)), 'size': body})
+            rows.append({'lr': (f"{str(pago.get('metodo', '') or '').upper()}:", money(monto)), 'size': body})
     if float(data.get('cambio', 0) or 0) > 0:
-        rows.append({'lr': ('CAMBIO', money(data['cambio'])), 'size': body})
+        rows.append({'lr': ('CAMBIO:', money(data['cambio'])), 'size': body})
     rows.append({'rule': True})
-    rows.append({'text': 'GRACIAS POR SU COMPRA', 'size': small, 'align': 'c'})
-    rows.append({'text': 'www.panaderiasgrace.mx', 'size': small, 'align': 'c'})
-    return render_lines_image(rows)
+    rows += centrado(str(data.get('letra') or '')[:140], 18)
+    rows += centrado('GRACIAS POR SU COMPRA') + centrado('www.panaderiasgrace.mx', 18)
+    texto, logo = render_lines_image(rows), _logo_ticket()
+    if logo is None:
+        return texto
+    img = Image.new('1', (texto.width, logo.height + 16 + texto.height), 1)
+    img.paste(logo, ((texto.width - logo.width) // 2, 8))
+    img.paste(texto, (0, logo.height + 16))
+    return img
 
 
 def render_egreso_image(data):
@@ -735,6 +748,9 @@ def imprimir():
             'pagos':   data.get('pagos', []),
             'total':   float(data.get('total', 0)),
             'cambio':  float(data.get('cambio', 0)),
+            'folio':   data.get('folio'),
+            'letra':   data.get('letra'),
+            'sucursal': data.get('sucursal'),
         })
         p = get_printer()
         try:
@@ -751,7 +767,7 @@ def imprimir():
 
 
 def render_corte_image(data):
-    """Corte de caja: renglones ya armados por el front: [izq, der], titulo, o None = raya."""
+    """Corte de caja y retiro de efectivo (`titulo`): renglones ya armados por el front: [izq, der], titulo, o None = raya."""
     filas = data.get('renglones')
     if not isinstance(filas, list) or not filas or len(filas) > 300:
         raise ValueError('corte sin renglones')
@@ -759,7 +775,7 @@ def render_corte_image(data):
     cols = _cols(body)
     rows = [
         {'text': 'GRACE', 'size': 34, 'align': 'c'},
-        {'text': 'CORTE DE CAJA', 'size': 24, 'align': 'c'},
+        {'text': str(data.get('titulo') or 'CORTE DE CAJA')[:40], 'size': 24, 'align': 'c'},
         {'text': str(data.get('folio', ''))[:40], 'size': 18, 'align': 'c'},
         {'rule': True},
     ]
@@ -1062,5 +1078,7 @@ if __name__ == '__main__':
     #
     # Si algún día deja de arrancar con "Cannot assign requested address", es
     # que docker0 no existía todavía: el servicio arrancó antes que Docker.
-    print("Servidor de impresion corriendo en http://172.17.0.1:6789")
-    app.run(host='172.17.0.1', port=6789, debug=False, use_reloader=False)
+    # 29-dic: en la PC Windows de la caja no hay Docker; escucha solo a esa misma computadora (el POS llama a localhost).
+    host = '127.0.0.1' if sys.platform == 'win32' else '172.17.0.1'
+    print(f"Servidor de impresion corriendo en http://{host}:6789")
+    app.run(host=host, port=6789, debug=False, use_reloader=False)

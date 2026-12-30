@@ -31,6 +31,10 @@ function preguntarDestino(): Promise<DestinoTermica | null> {
   });
 }
 
+/** 29-dic (Diemar): lo del POS no pregunta. Sale en la térmica conectada a ESA computadora, como SICAR: el navegador le habla al
+ *  print-server de la propia PC (setup_windows.bat). 🔴 No es «Abajo»: esa es una sola PC de Matriz, y una sucursal imprimiría allá. */
+export const urlCaja = (ruta: string, dev: boolean = import.meta.env.DEV) => (dev ? `/print${ruta}` : `http://localhost:6789${ruta}`);
+
 /** Ruta del print-server para el destino que escoja la persona; null = canceló (no se imprime nada). */
 export async function rutaTermica(ruta: string) {
   const destino = await preguntarDestino();

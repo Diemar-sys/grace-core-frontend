@@ -65,6 +65,7 @@ function ConsultasPOS() {
   const [loadingHist,    setLoadingHist]    = useState(false);
   const [rangoInicio,    setRangoInicio]    = useState(hoyISO);
   const [rangoFin,       setRangoFin]       = useState(hoyISO);
+  const [canal,          setCanal]          = useState('publico');
   const [datosReporte,   setDatosReporte]   = useState(null);
   const [loadingReporte, setLoadingReporte] = useState(false);
 
@@ -81,47 +82,28 @@ function ConsultasPOS() {
 
   useEffect(() => {
     if (vista !== 'historial') return;
-    const controller = new AbortController();
+    let vigente = true;   // al cambiar de pestaña o fecha, la respuesta tardía de la anterior no se pinta
     setLoadingHist(true);
-    posService.getVentasDelDia(rangoInicio, rangoFin)
-      .then(setVentasHoy)
-      .catch(err => { if (err.name !== 'AbortError') console.error(err); })
-      .finally(() => setLoadingHist(false));
-    return () => controller.abort();
-  }, [vista, rangoInicio, rangoFin]);
+    posService.getVentasDelDia(rangoInicio, rangoFin, canal)
+      .then(v => { if (vigente) setVentasHoy(v); })
+      .catch(err => { if (vigente) { setVentasHoy([]); console.error(err); } })
+      .finally(() => { if (vigente) setLoadingHist(false); });
+    return () => { vigente = false; };
+  }, [vista, rangoInicio, rangoFin, canal]);
 
   useEffect(() => {
     if (vista !== 'historial') return;
     setLoadingReporte(true);
     setDatosReporte(null);
+    let vigente = true;
     const t = setTimeout(() => {
-      posService.getReporteVentas(rangoInicio, rangoFin)
-        .then(setDatosReporte)
+      posService.getReporteVentas(rangoInicio, rangoFin, canal)
+        .then(d => { if (vigente) setDatosReporte(d); })
         .catch(console.error)
-        .finally(() => setLoadingReporte(false));
+        .finally(() => { if (vigente) setLoadingReporte(false); });
     }, 400);
-    return () => clearTimeout(t);
-  }, [vista, rangoInicio, rangoFin]);
-
-  const setHoy = useCallback(() => {
-    const h = hoyISO();
-    setRangoInicio(h); setRangoFin(h);
-  }, []);
-
-  const setEstaSemana = useCallback(() => {
-    const d = new Date();
-    const lunes = new Date(d);
-    lunes.setDate(d.getDate() - d.getDay() + (d.getDay() === 0 ? -6 : 1));
-    setRangoInicio(hoyISO(lunes));
-    setRangoFin(hoyISO(d));
-  }, []);
-
-  const setEsteMes = useCallback(() => {
-    const d = new Date();
-    const primero = new Date(d.getFullYear(), d.getMonth(), 1);
-    setRangoInicio(hoyISO(primero));
-    setRangoFin(hoyISO(d));
-  }, []);
+    return () => { vigente = false; clearTimeout(t); };
+  }, [vista, rangoInicio, rangoFin, canal]);
 
   const cancelarVenta = useCallback((name) => {
     setCancelTarget(name);
@@ -156,6 +138,8 @@ function ConsultasPOS() {
 
       {vista === 'historial' && (
         <POSHistorial
+          canal={canal}
+          setCanal={setCanal}
           ventasHoy={ventasHoy}
           loadingHist={loadingHist}
           rangoInicio={rangoInicio}
@@ -165,9 +149,6 @@ function ConsultasPOS() {
           datosReporte={datosReporte}
           loadingReporte={loadingReporte}
           onCancelarVenta={cancelarVenta}
-          setHoy={setHoy}
-          setEstaSemana={setEstaSemana}
-          setEsteMes={setEsteMes}
           onAbrirCorte={puedeCorte ? () => setVista('corte') : null}
           puedeCancel={puedeCorte}
         />

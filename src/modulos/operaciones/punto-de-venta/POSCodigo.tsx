@@ -1,5 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
-import { PackageCheck, Pause, Pencil, ScanBarcode, X } from 'lucide-react';
+import { HandCoins, PackageCheck, Pause, Pencil, ScanBarcode, X } from 'lucide-react';
 import { leerCodigo } from '../../../compartido/components/pos/posUtils';
 import './POSCodigo.css';
 
@@ -8,10 +8,10 @@ interface Props {
   /** Cambia al cerrar una ventana o cobrar: el cursor regresa solo al código. */
   enfocar: unknown;
   haySeleccion: boolean; numEspera: number;
-  onCantidad: () => void; onQuitar: () => void; onEspera: () => void; onRecibir: () => void; numRecibir?: number;
+  onCantidad: () => void; onQuitar: () => void; onEspera: () => void; onRetiro: () => void; onRecibir: () => void; numRecibir?: number;
 }
 
-export default function POSCodigo({ busqueda, setBusqueda, onCodigo, enfocar, haySeleccion, numEspera, onCantidad, onQuitar, onEspera, onRecibir, numRecibir = 0 }: Props) {
+export default function POSCodigo({ busqueda, setBusqueda, onCodigo, enfocar, haySeleccion, numEspera, onCantidad, onQuitar, onEspera, onRetiro, onRecibir, numRecibir = 0 }: Props) {
   const campo = useRef<HTMLInputElement>(null);
   useEffect(() => { campo.current?.focus(); campo.current?.select(); }, [enfocar]);
 
@@ -40,6 +40,7 @@ export default function POSCodigo({ busqueda, setBusqueda, onCodigo, enfocar, ha
       <div className="pos-acciones">
         <button type="button" onClick={onCantidad} disabled={!haySeleccion}><Pencil size={19} />Cantidad<kbd>F5</kbd></button>
         <button type="button" onClick={onQuitar} disabled={!haySeleccion}><X size={19} />Quitar<kbd>F6</kbd></button>
+        <button type="button" onClick={onRetiro}><HandCoins size={19} />Retiro<kbd>F7</kbd></button>
         <button type="button" onClick={onEspera}><Pause size={19} />{numEspera > 0 ? `Espera (${numEspera})` : 'Espera'}<kbd>F8</kbd></button>
         <button type="button" onClick={onRecibir} className={numRecibir > 0 ? 'pos-accion--aviso' : undefined}><PackageCheck size={19} />{numRecibir > 0 ? `Recibir pan (${numRecibir})` : 'Recibir pan'}<kbd>F9</kbd></button>
       </div>
