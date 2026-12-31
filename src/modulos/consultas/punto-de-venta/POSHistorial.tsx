@@ -22,7 +22,7 @@ export interface Venta {
   por_cortar?: boolean;
 }
 export interface DetalleVenta {
-  name: string; vendio: string; total: number | null; cambio: number;
+  name: string; vendio: string; /** «Quién: motivo» de una venta cancelada. */ cancelo?: string | null; total: number | null; cambio: number;
   items: { item_code: string; item_name: string; qty: number; rate: number | null; amount: number | null }[];
   pagos: { forma: string; monto: number }[];
 }
@@ -93,7 +93,7 @@ function Ticket({ venta, canal, onCancelar }: { venta: Venta; canal: Canal; onCa
           </dl>}
         </>
       )}
-      {venta.docstatus === 2 ? <p className="hist-aviso">Venta cancelada: no cuenta en los totales.</p>
+      {venta.docstatus === 2 ? <p className="hist-aviso">Venta cancelada: no cuenta en los totales.{detalle?.cancelo && ` ${detalle.cancelo}`}</p>
         : canal === 'clientes' ? <p>Las facturas de clientes se corrigen en la Hoja o en Venta B2B.</p>
         : venta.custom_corte_caja ? <p>Ya entró al corte {venta.custom_corte_caja}: no se cancela.</p>
         : onCancelar && <button type="button" className="hist-cancelar" onClick={onCancelar}>Cancelar venta</button>}

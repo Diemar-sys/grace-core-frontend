@@ -37,6 +37,11 @@ describe('POSHistorial', () => {
     await waitFor(() => expect(screen.queryByText('PAN 1268')).toBeNull());
     expect(screen.getByText('PAN 1267')).toBeTruthy();
   });
+  it('la cancelada dice quién y por qué', async () => {
+    s.getVentaDetalle.mockResolvedValue({ ...detalle('ACC-SINV-2026-01268'), cancelo: 'Ana: doble cobro' });
+    pintar([v(1268, { docstatus: 2 })]);
+    expect(await screen.findByText(/Ana: doble cobro/)).toBeTruthy();
+  });
   it('🔴 el admin de tienda no ve la pestaña Clientes; la oficina sí', () => {
     pintar([v(1268)], 1, 'publico', false);
     expect(screen.queryByRole('button', { name: 'Clientes' })).toBeNull();

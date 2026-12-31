@@ -134,7 +134,7 @@ Tests: `ConsultaPedido.totales.test.ts`.
 
 | Archivo | Qué es |
 |---|---|
-| `ConsultasPOS.jsx` | Historial (por canal), cancelación y corte (rol «Corte de Caja»). El Cliente que corta (P.REAL) no cancela y trae «← Mi cuenta». Prueba: `ConsultasPOS.render.test.tsx`. |
+| `ConsultasPOS.jsx` | Historial (por canal), cancelación y corte (rol «Corte de Caja»). Cancelar pide motivo. El Cliente que corta (P.REAL) trae «← Mi cuenta». Prueba: `ConsultasPOS.render.test.tsx`. |
 | `POSHistorial.css` | Estilos de esta pantalla. |
 | `POSHistorial.tsx` | Historial en dos pestañas: Público en general (POS, con cancelar y búsqueda por «No. de ticket» en las fechas elegidas) y Clientes (Hoja/B2B, solo se ve y solo nivel Gerente; lo separa el servidor). 🔴 Lo pendiente de corte sale sin importes (corte ciego). |
 | `CorteCaja.tsx` | Corte de caja 🔴 **ciego**: se cuenta primero, el sistema enseña lo esperado después. Solo dinero de ventas menos retiros (🔴 el fondo no entra), categorías, impuestos, cortes anteriores. |

@@ -20,6 +20,7 @@ import { createPortal } from 'react-dom';
  *                     "Cancelar" es mentir sobre lo que ya pasó.
  *  onConfirm        – Callback al confirmar
  *  onCancel         – Callback al cancelar / click fuera
+ *  confirmDisabled  – Apaga solo el botón de confirmar (falta un dato en `description`)
  *  loading          – Deshabilita botones y muestra loadingLabel
  *  error            – Mensaje de error (string)
  *  onFallback       – Si hay error Y este prop existe, muestra acción alternativa
@@ -45,6 +46,7 @@ function ConfirmModal({
   hideCancel = false,
   onConfirm,
   onCancel,
+  confirmDisabled = false,
   loading = false,
   error,
   onFallback,
@@ -119,7 +121,7 @@ function ConfirmModal({
               className={confirmClassName || 'del-btn-confirm'}
               style={confirmStyle}
               onClick={() => onConfirm(passwordPrompt ? password : undefined)}
-              disabled={loading || (!!passwordPrompt && !password)}
+              disabled={loading || confirmDisabled || (!!passwordPrompt && !password)}
             >
               {loading ? loadingLabel : confirmLabel}
             </button>
