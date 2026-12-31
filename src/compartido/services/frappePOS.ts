@@ -252,17 +252,8 @@ class FrappePOSService extends FrappeBase {
     return json?.message || [];
   }
 
-  /**
-   * Cancela una Sales Invoice existente (docstatus → 2).
-   * @param {string} name - ID del documento (Ej: "ACC-SINV-2026-00001").
-   * @returns {Promise<void>}
-   */
-  async cancelarVenta(name: string) {
-    await this._fetch(`/api/resource/Sales Invoice/${encodeURIComponent(name)}`, {
-      method: 'PUT',
-      body:   JSON.stringify({ docstatus: 2 }),
-    });
-  }
+  /** Venta de mostrador, antes de su corte. El servidor revisa la tienda y exige el motivo. */
+  cancelarVenta(venta: string, motivo: string): Promise<{ name: string }> { return this._corte('cancelar_venta', { venta, motivo }); }
 }
 
 export const posService = new FrappePOSService();

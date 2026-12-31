@@ -63,7 +63,7 @@ function LandingConsultasPOS({ onSeleccionar }) {
 
 function ConsultasPOS() {
   const nivel = auth.getUser()?.role;
-  const esCliente = nivel === 'Cliente';   // sin barra de menú y sin permiso de cancelar facturas en el servidor
+  const esCliente = nivel === 'Cliente';   // sin barra de menú
   const [vista,          setVista]          = useState(null);
   const [ventasHoy,      setVentasHoy]      = useState([]);
   const [loadingHist,    setLoadingHist]    = useState(false);
@@ -74,6 +74,7 @@ function ConsultasPOS() {
   const [loadingReporte, setLoadingReporte] = useState(false);
 
   const [cancelTarget, setCancelTarget] = useState(null);
+  const [motivo, setMotivo] = useState('');
   const [cancelLoading, setCancelLoading] = useState(false);
   const [errorModal,   setErrorModal]   = useState(null);
 
@@ -110,14 +111,14 @@ function ConsultasPOS() {
   }, [vista, rangoInicio, rangoFin, canal]);
 
   const cancelarVenta = useCallback((name) => {
-    setCancelTarget(name);
+    setCancelTarget(name); setMotivo('');
   }, []);
 
   const confirmarCancelacion = useCallback(async () => {
-    if (!cancelTarget) return;
+    if (!cancelTarget || !motivo.trim()) return;
     setCancelLoading(true);
     try {
-      await posService.cancelarVenta(cancelTarget);
+      await posService.cancelarVenta(cancelTarget, motivo);
       setVentasHoy(prev => prev.map(v =>
         v.name === cancelTarget ? { ...v, docstatus: 2, status: 'Cancelled' } : v
       ));
@@ -128,7 +129,7 @@ function ConsultasPOS() {
     } finally {
       setCancelLoading(false);
     }
-  }, [cancelTarget]);
+  }, [cancelTarget, motivo]);
 
   return (
     <Layout>
@@ -156,15 +157,18 @@ function ConsultasPOS() {
           loadingReporte={loadingReporte}
           onCancelarVenta={cancelarVenta}
           onAbrirCorte={puedeCorte ? () => setVista('corte') : null}
-          puedeCancel={puedeCorte && !esCliente}
+          puedeCancel={puedeCorte}
         />
       )}
 
       {cancelTarget && (
         <ConfirmModal
           title={`Cancelar venta ${cancelTarget}`}
-          description={<>La venta quedará registrada como cancelada en el historial.</>}
-          subdescription="Esta acción no se puede deshacer."
+          description={<label className="hist-motivo">¿Por qué se cancela?
+            <input autoFocus autoComplete="off" maxLength={140} placeholder="Ej. se cobró dos veces" value={motivo} onChange={e => setMotivo(e.target.value)} />
+          </label>}
+          confirmDisabled={!motivo.trim()}
+          subdescription="Queda en el historial con tu nombre y el motivo. No se puede deshacer."
           confirmLabel="Sí, cancelar"
           loadingLabel="Cancelando..."
           confirmStyle={{ background: '#d97706' }}
