@@ -10,7 +10,7 @@ const v = (n: number, extra: Partial<Venta> = {}): Venta => ({ name: `ACC-SINV-2
 const detalle = (name: string) => ({ name, vendio: 'Ana', total: 50, cambio: 150, pagos: [{ forma: 'Efectivo', monto: 200 }],
   items: [{ item_code: '1', item_name: `PAN ${name.slice(-4)}`, qty: 2, rate: 25, amount: 50 }] });
 const onCancelarVenta = vi.fn(), setCanal = vi.fn();
-const pintar = (ventas: Venta[], num = ventas.length, canal: Canal = 'publico') => render(<POSHistorial canal={canal} setCanal={setCanal} ventasHoy={ventas} loadingHist={false} rangoInicio="2026-12-23" rangoFin="2026-12-23"
+const pintar = (ventas: Venta[], num = ventas.length, canal: Canal = 'publico', verClientes = true) => render(<POSHistorial canal={canal} setCanal={setCanal} verClientes={verClientes} ventasHoy={ventas} loadingHist={false} rangoInicio="2026-12-23" rangoFin="2026-12-23"
   setRangoInicio={vi.fn()} setRangoFin={vi.fn()} loadingReporte={false}
   onAbrirCorte={null} puedeCancel onCancelarVenta={onCancelarVenta}
   datosReporte={{ total_ventas: 200, num_transacciones: num, por_forma_pago: [{ forma_pago: 'Tarjeta', total: 50 }], por_departamento: [{ departamento: 'VELAS', total: 200, cantidad: 4 }] }} />);
@@ -36,6 +36,12 @@ describe('POSHistorial', () => {
     tarde(detalle('ACC-SINV-2026-01268'));
     await waitFor(() => expect(screen.queryByText('PAN 1268')).toBeNull());
     expect(screen.getByText('PAN 1267')).toBeTruthy();
+  });
+  it('🔴 el admin de tienda no ve la pestaña Clientes; la oficina sí', () => {
+    pintar([v(1268)], 1, 'publico', false);
+    expect(screen.queryByRole('button', { name: 'Clientes' })).toBeNull();
+    cleanup(); pintar([v(1268)]);
+    expect(screen.getByRole('button', { name: 'Clientes' })).toBeTruthy();
   });
   it('cancelada o ya cortada: sin botón de cancelar', async () => {
     pintar([v(1268, { docstatus: 2 }), v(1267, { custom_corte_caja: 'CORTE-1' })]);

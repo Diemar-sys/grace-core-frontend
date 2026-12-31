@@ -33,6 +33,8 @@ interface Reporte {
 }
 interface Props {
   canal: Canal; setCanal: (c: Canal) => void;
+  /** Las facturas a clientes son de la oficina; el admin de tienda ni ve la pestaña (el servidor también se las niega). */
+  verClientes: boolean;
   ventasHoy: Venta[]; loadingHist: boolean;
   rangoInicio: string; setRangoInicio: (f: string) => void; rangoFin: string; setRangoFin: (f: string) => void;
   datosReporte: Reporte | null; loadingReporte: boolean; onCancelarVenta: (name: string) => void;
@@ -100,7 +102,7 @@ function Ticket({ venta, canal, onCancelar }: { venta: Venta; canal: Canal; onCa
 }
 
 export default function POSHistorial({
-  canal, setCanal,
+  canal, setCanal, verClientes,
   ventasHoy, loadingHist, rangoInicio, setRangoInicio, rangoFin, setRangoFin, datosReporte, loadingReporte,
   onCancelarVenta, onAbrirCorte, puedeCancel,
 }: Props) {
@@ -129,9 +131,9 @@ export default function POSHistorial({
           <p>{variosDias ? `Del ${fecha(rangoInicio, false)} al ${fecha(rangoFin)}` : fecha(rangoInicio)}</p>
         </div>
         <div className="hist-controles">
-          <div className="hist-periodos" role="group" aria-label="Qué ventas ver">
+          {verClientes && <div className="hist-periodos" role="group" aria-label="Qué ventas ver">
             {CANALES.map(([c, nombre]) => <button key={c} type="button" aria-pressed={canal === c} onClick={() => setCanal(c)}>{nombre}</button>)}
-          </div>
+          </div>}
           <div className="hist-periodos">
             {periodos.map(([nombre, desde]) => (
               <button key={nombre} type="button" aria-pressed={nombre === periodo} onClick={() => { setRangoInicio(desde); setRangoFin(hoyISO()); }}>{nombre}</button>
