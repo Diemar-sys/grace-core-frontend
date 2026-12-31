@@ -22,13 +22,14 @@
 
 | Archivo | Qué es |
 |---|---|
-| `package.json` / `pnpm-lock.yaml` / `pnpm-workspace.yaml` | Deps y scripts (`dev`, `build`, `lint`, `typecheck`, `test`, `test:watch`, `preview`). El workspace fuerza versiones parchadas (axios, ws, socket.io-parser). |
+| `package.json` / `pnpm-lock.yaml` / `pnpm-workspace.yaml` | Deps y scripts (`dev`, `build`, `lint`, `typecheck`, `test`, `test:watch`, `e2e`, `preview`). |
+| `playwright.config.ts`, `e2e/cobro.spec.ts` | `pnpm e2e`: Chromium real contra el build, servidor SIMULADO (nada sale a dev). Cobro completo y venta sin internet que sobrevive a recargar y sube una vez (IndexedDB de verdad). La primera vez: `pnpm exec playwright install chromium`. |
 | `vite.config.js` | Vite + Vitest. 🔴 `host: 'localhost'`: dev trae datos de prod, no se abre a la red. `TZ=America/Mexico_City` en tests. `manualChunks` en orden fijo (otro orden = chunk circular). Proxy dev `/api` → `bakedata.local:8080`, `/socket.io` (ws, realtime de Frappe) → `:8080`, `/print` → `172.17.0.1:6789` (🔴 el print-server solo escucha en docker0, no en localhost). |
 | `tsconfig.json` | `strict`, `allowJs`, 🔴 `checkJs:false`: tsc no revisa `.jsx` → `lint` es obligatorio. |
 | `eslint.config.js` | ESLint 9 flat. |
 | `preflight.sh` | Gate antes de push a `main`: HEAD limpio → install, typecheck, lint, test, build. 🔴 `set -e` ADENTRO: el del shebang no cuenta con `sh`/`bash preflight.sh`. 🔴 Nació de un archivo sin `git add` que rompió prod. |
 | `verificar_css_global.sh` | Falla si el CSS de `dist/` trae `body`/`html`/`*` sin acotar (lo llama preflight). |
-| `.github/workflows/preflight.yml` | CI de GitHub Actions: en cada push a `develop`/`main`, VM Ubuntu + pnpm (versión de `packageManager`) + Node 22 corre `preflight.sh`. Sin `.env`: `tenant.ts` trae respaldo. |
+| `.github/workflows/preflight.yml` | CI de GitHub Actions: en cada push a `develop`/`main`, VM Ubuntu + pnpm (versión de `packageManager`) + Node 22 corre `preflight.sh` y luego `pnpm e2e`. Sin `.env`: `tenant.ts` trae respaldo. |
 | `.githooks/pre-push` | Corre `preflight.sh` solo al empujar `main`. Activar: `git config core.hooksPath .githooks`. |
 | `Dockerfile` | node 22 build → nginx serve, las dos bases **fijadas por digest**. El `.env` (local) o `.env.production` (CI) se hornea en el bundle. 🔴 Cambiar una base = su propio deploy, con digest nuevo (`docker buildx imagetools inspect <imagen> \| grep -m1 Digest`). |
 | `.github/workflows/imagen.yml` | CI: al empujar etiqueta `prod-*` o `prueba-*` corre `preflight.sh` (rojo = no hay imagen; actions fijadas por SHA) y construye sobre `git archive HEAD` + `.env.production` desde la variable `ENV_PRODUCCION` (truena si falta) y sube a GHCR privado `ghcr.io/diemar-sys/grace-frontend:<etiqueta>` (`prueba-<sha>` si no es prod). Digest en el resumen del run. 🔴 Repo PÚBLICO: logs públicos, nunca imprimir el `.env`; jamás runner propio aquí. NO deploya. |
@@ -42,7 +43,7 @@
 
 Cada pantalla vive en `src/modulos/<menú>/<pantalla>/` con TODO lo suyo (página, componentes, css, servicio, tests). Lo que usan dos o más pantallas va en `src/compartido/` (por tipo: `services/`, `utils/`, `hooks/`, `db/`, `components/`, `styles/`, `config/`). `src/app/` arma la aplicación (rutas, Layout, avisos, menú). Si un archivo de una pantalla empieza a usarlo otra, se muda a `compartido/`.
 
-Raíz de `src/`: `main.jsx` (monta `<App/>` en `FrappeProvider`, `enableSocket=false`; 🔴 auth solo por cookie, nunca API key en `VITE_*`), `index.css` y `vite-env.d.ts` (reset base; tipos de Vite y `window.csrf_token`), `test/setup.js` (setup de Vitest, jest-dom).
+Raíz de `src/`: `main.jsx` (monta `<App/>`; 🔴 auth solo por cookie, nunca API key en `VITE_*`), `index.css` y `vite-env.d.ts` (reset base; tipos de Vite y `window.csrf_token`), `test/setup.js` (setup de Vitest, jest-dom).
 
 ## App (`src/app/`)
 

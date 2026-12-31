@@ -9,9 +9,8 @@ WORKDIR /app
 # aquí o divergen (ya pasó: pnpm@10 clavado vs packageManager 11).
 RUN corepack enable
 
-# Cache de deps: solo manifiestos primero. pnpm-workspace.yaml VA: ahí viven
-# los overrides (axios, socket.io) que el lockfile ya tiene resueltos — sin él
-# --frozen-lockfile no cuadra y el build truena.
+# Cache de deps: solo manifiestos primero. pnpm-workspace.yaml VA: ahí se
+# permite el script de instalación de esbuild.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 
