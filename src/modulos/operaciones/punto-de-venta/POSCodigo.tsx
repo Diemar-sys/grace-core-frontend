@@ -25,7 +25,8 @@ export default function POSCodigo({ busqueda, setBusqueda, onCodigo, enfocar, ha
     // «30*3001» queda en «3001»: el siguiente Enter suma 1, no otros 30
     const { codigo } = leerCodigo(input.value);
     setBusqueda(codigo);
-    requestAnimationFrame(() => input.select());
+    // 🔴 en Chrome select() también roba el cursor: con F10 rápido, el Enter de cobrar agregaba otro pan
+    requestAnimationFrame(() => { if (document.activeElement === input) input.select(); });
   };
 
   return (

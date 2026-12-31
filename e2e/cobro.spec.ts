@@ -101,3 +101,16 @@ test('sin internet: la venta sobrevive a recargar y sube UNA vez, con su mismo i
   expect(servidor.ventas).toHaveLength(1);
   expect(servidor.ventas[0].uuid).toMatch(/^[0-9a-f-]{36}$/);
 });
+
+test('🔴 cobrar rápido: el campo del código no le quita el cursor a la ventana de cobro', async ({ page }) => {
+  // el cuadro llega tarde A PROPÓSITO: así la carrera ocurre siempre, no solo en una máquina lenta
+  await page.addInitScript(() => { window.requestAnimationFrame = f => window.setTimeout(() => f(performance.now()), 150); });
+  const servidor = await abrirCaja(page);
+  await vender(page, '1003');
+  await page.keyboard.press('F10');
+  await page.waitForTimeout(300);
+  await expect(page.getByLabel('Pago con efectivo')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => servidor.ventas.length).toBe(1);
+  expect(servidor.ventas[0].items.map(i => i.qty)).toEqual([1]);
+});

@@ -23,7 +23,7 @@
 | Archivo | Qué es |
 |---|---|
 | `package.json` / `pnpm-lock.yaml` / `pnpm-workspace.yaml` | Deps y scripts (`dev`, `build`, `lint`, `typecheck`, `test`, `test:watch`, `e2e`, `preview`). |
-| `playwright.config.ts`, `e2e/cobro.spec.ts` | `pnpm e2e`: Chromium real contra el build, servidor SIMULADO (nada sale a dev). Cobro completo y venta sin internet que sobrevive a recargar y sube una vez (IndexedDB de verdad). La primera vez: `pnpm exec playwright install chromium`. |
+| `playwright.config.ts`, `e2e/cobro.spec.ts` | `pnpm e2e`: Chromium real contra el build, servidor SIMULADO (nada sale a dev). Cobro completo y venta sin internet que sobrevive a recargar y sube una vez (IndexedDB de verdad); cobrar rápido no pierde el cursor. La primera vez: `pnpm exec playwright install chromium`. |
 | `vite.config.js` | Vite + Vitest. 🔴 `host: 'localhost'`: dev trae datos de prod, no se abre a la red. `TZ=America/Mexico_City` en tests. `manualChunks` en orden fijo (otro orden = chunk circular). Proxy dev `/api` → `bakedata.local:8080`, `/socket.io` (ws, realtime de Frappe) → `:8080`, `/print` → `172.17.0.1:6789` (🔴 el print-server solo escucha en docker0, no en localhost). |
 | `tsconfig.json` | `strict`, `allowJs`, 🔴 `checkJs:false`: tsc no revisa `.jsx` → `lint` es obligatorio. |
 | `eslint.config.js` | ESLint 9 flat. |
