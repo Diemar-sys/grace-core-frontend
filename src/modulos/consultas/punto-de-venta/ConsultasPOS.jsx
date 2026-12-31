@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import Layout from '../../../app/Layout';
 import POSHistorial from './POSHistorial';
 import CorteCaja from './CorteCaja';
@@ -61,6 +62,8 @@ function LandingConsultasPOS({ onSeleccionar }) {
 }
 
 function ConsultasPOS() {
+  const nivel = auth.getUser()?.role;
+  const esCliente = nivel === 'Cliente';   // sin barra de menú y sin permiso de cancelar facturas en el servidor
   const [vista,          setVista]          = useState(null);
   const [ventasHoy,      setVentasHoy]      = useState([]);
   const [loadingHist,    setLoadingHist]    = useState(false);
@@ -129,6 +132,7 @@ function ConsultasPOS() {
 
   return (
     <Layout>
+      {esCliente && <Link to="/mi-cuenta" className="hist-volver">← Mi cuenta</Link>}
       {sinAcceso && <p className="no-data" role="alert">{sinAcceso}</p>}
 
       {vista === null && puedeCorte && (
@@ -141,7 +145,7 @@ function ConsultasPOS() {
         <POSHistorial
           canal={canal}
           setCanal={setCanal}
-          verClientes={auth.getUser()?.role === 'Gerente'}
+          verClientes={nivel === 'Gerente'}
           ventasHoy={ventasHoy}
           loadingHist={loadingHist}
           rangoInicio={rangoInicio}
@@ -152,7 +156,7 @@ function ConsultasPOS() {
           loadingReporte={loadingReporte}
           onCancelarVenta={cancelarVenta}
           onAbrirCorte={puedeCorte ? () => setVista('corte') : null}
-          puedeCancel={puedeCorte}
+          puedeCancel={puedeCorte && !esCliente}
         />
       )}
 
