@@ -1,6 +1,6 @@
 # MAPA DEL FRONTEND — `bake-data-frontend`
 
-> Qué es cada archivo y dónde vive lo delicado. Actualizado 2026-12-30.
+> Qué es cada archivo y dónde vive lo delicado. Actualizado 2026-12-31.
 > Se pone al día al CERRAR EL DÍA, antes de generar el `commit_*.sh` (va en el mismo commit que el código).
 > La historia (fechas, mutantes, incidentes) vive en las bitácoras y en `git log`, no aquí.
 
@@ -23,7 +23,7 @@
 | Archivo | Qué es |
 |---|---|
 | `package.json` / `pnpm-lock.yaml` / `pnpm-workspace.yaml` | Deps y scripts (`dev`, `build`, `lint`, `typecheck`, `test`, `test:watch`, `preview`). El workspace fuerza versiones parchadas (axios, ws, socket.io-parser). |
-| `vite.config.js` | Vite + Vitest. `TZ=America/Mexico_City` en tests. `manualChunks` en orden fijo (otro orden = chunk circular). Proxy dev `/api` → `bakedata.local:8080`, `/socket.io` (ws, realtime de Frappe) → `:8080`, `/print` → `172.17.0.1:6789` (🔴 el print-server solo escucha en docker0, no en localhost). |
+| `vite.config.js` | Vite + Vitest. 🔴 `host: 'localhost'`: dev trae datos de prod, no se abre a la red. `TZ=America/Mexico_City` en tests. `manualChunks` en orden fijo (otro orden = chunk circular). Proxy dev `/api` → `bakedata.local:8080`, `/socket.io` (ws, realtime de Frappe) → `:8080`, `/print` → `172.17.0.1:6789` (🔴 el print-server solo escucha en docker0, no en localhost). |
 | `tsconfig.json` | `strict`, `allowJs`, 🔴 `checkJs:false`: tsc no revisa `.jsx` → `lint` es obligatorio. |
 | `eslint.config.js` | ESLint 9 flat. |
 | `preflight.sh` | Gate antes de push a `main`: HEAD limpio → install, typecheck, lint, test, build. 🔴 `set -e` ADENTRO: el del shebang no cuenta con `sh`/`bash preflight.sh`. 🔴 Nació de un archivo sin `git add` que rompió prod. |
@@ -31,7 +31,7 @@
 | `.github/workflows/preflight.yml` | CI de GitHub Actions: en cada push a `develop`/`main`, VM Ubuntu + pnpm (versión de `packageManager`) + Node 22 corre `preflight.sh`. Sin `.env`: `tenant.ts` trae respaldo. |
 | `.githooks/pre-push` | Corre `preflight.sh` solo al empujar `main`. Activar: `git config core.hooksPath .githooks`. |
 | `Dockerfile` | node 22 build → nginx serve, las dos bases **fijadas por digest**. El `.env` (local) o `.env.production` (CI) se hornea en el bundle. 🔴 Cambiar una base = su propio deploy, con digest nuevo (`docker buildx imagetools inspect <imagen> \| grep -m1 Digest`). |
-| `.github/workflows/imagen.yml` | CI: al empujar etiqueta `prod-*` o `prueba-*` construye sobre `git archive HEAD` + `.env.production` desde la variable `ENV_PRODUCCION` (truena si falta) y sube a GHCR privado `ghcr.io/diemar-sys/grace-frontend:<etiqueta>` (`prueba-<sha>` si no es prod). Digest en el resumen del run. 🔴 Repo PÚBLICO: logs públicos, nunca imprimir el `.env`; jamás runner propio aquí. NO deploya. |
+| `.github/workflows/imagen.yml` | CI: al empujar etiqueta `prod-*` o `prueba-*` corre `preflight.sh` (rojo = no hay imagen; actions fijadas por SHA) y construye sobre `git archive HEAD` + `.env.production` desde la variable `ENV_PRODUCCION` (truena si falta) y sube a GHCR privado `ghcr.io/diemar-sys/grace-frontend:<etiqueta>` (`prueba-<sha>` si no es prod). Digest en el resumen del run. 🔴 Repo PÚBLICO: logs públicos, nunca imprimir el `.env`; jamás runner propio aquí. NO deploya. |
 | `nginx.conf` | Prod: SPA + proxy a ERPNext y print-server. 🔴 `index.html` con `no-cache` (sin eso el deploy es invisible). Interruptor de mantenimiento: con `/etc/nginx/mantenimiento/ON` todo da 503 (`public/mantenimiento.html`); `/mantenimiento/aviso` sirve el aviso previo. 🔴 `/socket.io/` va en su propio location con `Host bakedata.local:8080`: sin puerto el websocket valida la sesión contra :80 y rechaza (44). |
 | `index.html` | Shell del SPA, entra por `src/main.jsx`. |
 | `.env.example`, `.dockerignore`, `.gitignore` | Plantilla de variables `VITE_*`; exclusiones. |
