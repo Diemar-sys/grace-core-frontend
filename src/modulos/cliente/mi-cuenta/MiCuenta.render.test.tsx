@@ -16,6 +16,8 @@ vi.mock('../../../compartido/db/borradorLocal', () => ({
   borrarBorradorForm: async (k: string) => { almacen.delete(k); },
 }));
 vi.mock('./frappeCliente', () => ({ clienteService: { miCuenta: vi.fn(), miPedido: vi.fn(), confirmarLlegada: vi.fn(), miFactura: vi.fn() } }));
+const sesion = vi.hoisted(() => ({ user: null as any }));
+vi.mock('../../../compartido/services/frappeAuth', () => ({ auth: { getUser: () => sesion.user } }));
 const s = vi.mocked(clienteService);
 // socket simulado (11-dic, fase 3): se guardan los oyentes para disparar avisos desde el test
 const socket = vi.hoisted(() => ({ oyentes: null as any, sitio: '' }));
@@ -41,7 +43,7 @@ const CUENTA = {
 
 // 16-oct (Diemar): Alejandro ve SOLO lo suyo, de lectura
 describe('Mi cuenta (cliente)', () => {
-  beforeEach(() => { vi.clearAllMocks(); s.miCuenta.mockResolvedValue(CUENTA); });
+  beforeEach(() => { vi.clearAllMocks(); sesion.user = null; s.miCuenta.mockResolvedValue(CUENTA); });
 
   // 27-nov: + /pedido-vivo (DELI y P.REAL capturan su columna; el servidor rechaza a los demás clientes).
   it('el nivel Cliente solo entra a /mi-cuenta y al pedido en vivo', () => {
@@ -61,6 +63,18 @@ describe('Mi cuenta (cliente)', () => {
     render(<MiCuenta />);
     await screen.findByText('ZAKIA');
     expect(screen.queryByRole('button', { name: /Pedido en vivo/ })).toBeNull();
+  });
+
+  it('🔴 «Ventas y corte» solo para el cliente que corta su caja', async () => {
+    sesion.user = { email: 'a', role: 'Cliente', puedeCorte: true };
+    const { unmount } = render(<MiCuenta />);
+    fireEvent.click(await screen.findByRole('button', { name: /Ventas y corte/ }));
+    expect(ir).toHaveBeenCalledWith('/consultas/pos');
+    unmount();
+    sesion.user = { email: 'z', role: 'Cliente', puedeCorte: false };
+    render(<MiCuenta />);
+    await screen.findByRole('button', { name: /Pedido en vivo/ });
+    expect(screen.queryByRole('button', { name: /Ventas y corte/ })).toBeNull();
   });
 
   it('totales del periodo suman las facturas', () => {

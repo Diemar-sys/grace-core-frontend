@@ -91,7 +91,7 @@ Tests: `Panel.rutas.test.js`, `Recuperar.render.test.tsx`.
 |---|---|
 | `frappeCliente.ts` | `cliente_api`: miCuenta, miPedido, miFactura, confirmarLlegada. `DetallePedido.sitio` (socket). |
 | `MiCuenta.css` | Estilos de esta pantalla. |
-| `MiCuenta.tsx` | `/mi-cuenta` — portal del cliente: Resumen (debes, facturado, pagado, surtido, antigüedad), Facturas con «Ver» detalle, Pedidos con «Ver pan» (abajo: por departamento y TOTAL del servidor), Envíos agrupados por folio con «Ver» (`enviosAgrupados`). DELI/P.REAL: botón «Pedido en vivo». Lo único que escribe: «Te llegó» mientras Luis no cierre el día; lo tecleado se respalda en IndexedDB (`useBorradorLocal`, por usuario y día) y se borra al guardar. Fase 3: el día abierto se relee al instante con el aviso `mi_pedido_cambio` del socket (el minuto queda de respaldo), también el renglón del día de arriba. |
+| `MiCuenta.tsx` | `/mi-cuenta` — portal del cliente: Resumen (debes, facturado, pagado, surtido, antigüedad), Facturas con «Ver» detalle, Pedidos con «Ver pan» (abajo: por departamento y TOTAL del servidor), Envíos agrupados por folio con «Ver» (`enviosAgrupados`). DELI/P.REAL: botón «Pedido en vivo». Con rol de corte: «Ventas y corte». Lo único que escribe: «Te llegó» mientras Luis no cierre el día; lo tecleado se respalda en IndexedDB (`useBorradorLocal`, por usuario y día) y se borra al guardar. Fase 3: el día abierto se relee al instante con el aviso `mi_pedido_cambio` del socket (el minuto queda de respaldo), también el renglón del día de arriba. |
 
 Tests: `frappeCliente.miFactura.test.ts`, `MiCuenta.render.test.tsx`.
 
@@ -134,7 +134,7 @@ Tests: `ConsultaPedido.totales.test.ts`.
 
 | Archivo | Qué es |
 |---|---|
-| `ConsultasPOS.jsx` | Historial (por canal), cancelación y corte (rol «Corte de Caja»). |
+| `ConsultasPOS.jsx` | Historial (por canal), cancelación y corte (rol «Corte de Caja»). El Cliente que corta (P.REAL) no cancela y trae «← Mi cuenta». Prueba: `ConsultasPOS.render.test.tsx`. |
 | `POSHistorial.css` | Estilos de esta pantalla. |
 | `POSHistorial.tsx` | Historial en dos pestañas: Público en general (POS, con cancelar y búsqueda por «No. de ticket» en las fechas elegidas) y Clientes (Hoja/B2B, solo se ve y solo nivel Gerente; lo separa el servidor). 🔴 Lo pendiente de corte sale sin importes (corte ciego). |
 | `CorteCaja.tsx` | Corte de caja 🔴 **ciego**: se cuenta primero, el sistema enseña lo esperado después. Solo dinero de ventas menos retiros (🔴 el fondo no entra), categorías, impuestos, cortes anteriores. |

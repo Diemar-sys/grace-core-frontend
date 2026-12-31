@@ -10,7 +10,7 @@
 // cierra Luis, ya no las 19:00). Lo que no anote se toma como lo que se mandó. Solo auditoría.
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ClipboardPen, LayoutDashboard, Receipt, ShoppingBasket, Truck } from 'lucide-react';
+import { Calculator, ClipboardPen, LayoutDashboard, Receipt, ShoppingBasket, Truck } from 'lucide-react';
 import Layout from '../../../app/Layout';
 import useBorradorLocal from '../../../compartido/hooks/useBorradorLocal';
 import { auth } from '../../../compartido/services/frappeAuth';
@@ -239,6 +239,12 @@ export default function MiCuenta() {
               {cuenta && CAPTURAN_PEDIDO.has(cuenta.cliente) && (
                 <button type="button" className="mc-menu-btn" onClick={() => navigate('/pedido-vivo')}>
                   <ClipboardPen size={18} /> Pedido en vivo
+                </button>
+              )}
+              {/* 31-dic: Alejandro corta su caja. Cortesía: el servidor exige el rol «Corte de Caja» y le da solo la suya */}
+              {usuario?.puedeCorte && (
+                <button type="button" className="mc-menu-btn" onClick={() => navigate('/consultas/pos')}>
+                  <Calculator size={18} /> Ventas y corte
                 </button>
               )}
             </nav>

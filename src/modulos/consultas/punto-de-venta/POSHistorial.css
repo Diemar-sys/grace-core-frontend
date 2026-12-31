@@ -15,6 +15,7 @@
 .hist-fechas { padding: 4px 14px; font-size: 13px; color: var(--color-text-muted); }
 .hist-fechas input { min-height: 36px; border: 0; background: none; font: 600 14px var(--font-body); color: var(--color-text); }
 .hist-corte { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 20px; border: 0; border-radius: var(--radius-pill); background: var(--color-brand); color: #fff; font: 600 15px var(--font-body); cursor: pointer; transition: transform .2s ease; }
+.hist-volver { display: inline-block; padding: var(--space-3) 0; color: var(--color-brand); font-weight: 600; text-decoration: none; }
 .hist-corte:hover { transform: translateY(-2px); }
 
 .forma-pago { display: inline-flex; align-items: center; gap: 7px; }
