@@ -17,3 +17,6 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: sh preflight.sh
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
+      - run: pnpm e2e

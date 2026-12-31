@@ -10,8 +10,7 @@ class FrappeBase {
     this.baseUrl = baseUrl;
   }
 
-  /** La cabecera va solo si HAY token, igual que el SDK oficial
-   *  (`frappe-react-sdk` la omite cuando `window.csrf_token` está vacío).
+  /** La cabecera va solo si HAY token.
    *
    *  Antes se mandaba `'fetch'` como relleno. Era inofensivo pero mentía: aquí
    *  el index.html lo sirve Caddy, no Frappe, así que `window.csrf_token` nunca

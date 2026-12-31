@@ -75,7 +75,7 @@ Qué módulo ve cada quien lo decide `src/config/roles.ts`, y debe coincidir con
 - **Frontend:** React 18.3, React Router 7, Vite 5
 - **Lenguaje:** TypeScript en migración progresiva — `src/services` ya está 100% en `.ts`; **todo archivo nuevo nace en TS**
 - **Backend:** Frappe Framework / ERPNext v15 — repo aparte: [`gestion_panaderia`](https://github.com/Diemar-sys/gestion_panaderia)
-- **Comunicación:** `frappe-react-sdk` + cliente HTTP propio (`FrappeBase`), auth por cookie de sesión
+- **Comunicación:** cliente HTTP propio (`FrappeBase`), auth por cookie de sesión
 - **Offline-first:** Dexie / IndexedDB con outbox e idempotencia por UUID
 - **UI:** CSS vanilla con tokens propios (`styles/global.css`), sin frameworks CSS. Radix para diálogos y selects, `lucide-react` para iconos
 - **Tests:** Vitest + Testing Library
