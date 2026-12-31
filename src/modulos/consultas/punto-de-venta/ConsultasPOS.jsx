@@ -4,6 +4,7 @@ import POSHistorial from './POSHistorial';
 import CorteCaja from './CorteCaja';
 import ConfirmModal from '../../../compartido/components/modals/ConfirmModal';
 import ModalError from '../../../compartido/components/modals/ModalError';
+import { auth } from '../../../compartido/services/frappeAuth';
 import { posService } from '../../../compartido/services/frappePOS';
 import '../../../compartido/styles/global.css';
 import '../../../compartido/styles/Panel.css';
@@ -140,6 +141,7 @@ function ConsultasPOS() {
         <POSHistorial
           canal={canal}
           setCanal={setCanal}
+          verClientes={auth.getUser()?.role === 'Gerente'}
           ventasHoy={ventasHoy}
           loadingHist={loadingHist}
           rangoInicio={rangoInicio}
