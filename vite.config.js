@@ -39,7 +39,7 @@ export default defineConfig({
     },
   },
   server: {
-    host: true,
+    host: 'localhost',
     proxy: {
       // Captura /api, /files y /assets → backend Frappe (Docker)
       '^/(api|files|assets)': {
